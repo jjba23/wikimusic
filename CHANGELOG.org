@@ -23,8 +23,36 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
-Nothing has landed since =v1.20.7=.  A change waits here under /Added/, /Changed/
+Nothing has landed since =v1.21.0=.  A change waits here under /Added/, /Changed/
 or /Fixed/, and the heading takes its version and its day when the release is cut.
+
+* v1.21.0 -- 2026-11-29
+:PROPERTIES:
+:CUSTOM_ID: v1-21-0
+:END:
+
+** Added
+- Every menu on the site is drawn by the page rather than by the platform.  A
+  =<select>= is still the control -- the value, the change event, form
+  submission and the list a screen reader describes are the native control's
+  already -- and =pub/js/wm-select.js= draws a combobox button and a listbox of
+  rows over it: the sort menu of every list, the speeds a tab travels at, the
+  beats in a bar, the tempo a Guitar Pro tab is played back at, the language
+  control and the relations a song or a genre is linked by.  The drawn control
+  takes the width the native one had, so no field moves when a menu is drawn,
+  and the menu opens on the side of the control with room for it.
+- The menu's face and ink are named once per theme in =pub/css/wikimusic.css=
+  (=--wm-menu-face= and the rest), and the face is opaque: a row read through a
+  pane of tinted glass is half the page's colour and half the platform's, which
+  is how an entry came to be illegible.  A reader whose script did not load
+  meets the native control, and its popup is inked from the same tokens, so a
+  menu is readable either way.
+
+** Changed
+- The words above an article's kind menu are a =label= bound to it rather than a
+  caption beside it, and the sort menu states its name with =aria-label=: the
+  drawn control is announced by the menu's name and never by the row it happens
+  to show, which is a name that would change with every choice.
 
 * v1.20.7 -- 2026-11-26
 :PROPERTIES:
