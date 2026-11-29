@@ -958,6 +958,51 @@ and `entity-placeholder' fill their own, and the suite renders them instead."
         (assert-true (and (string-contains page "Guns N&apos; Roses") #t)
           #:name "a name with an apostrophe reaches the menu")))))
 
+;;; ====== The menus the page draws ======
+;;;
+;;; Every menu on the site is a `<select>` and stays one: the value, the change
+;;; event and what a form submits are the native control's already.  What the
+;;; platform decides and a page cannot is the popup, so `pub/js/wm-select.js'
+;;; draws it in the page's own colours.  Two things have to agree for that to
+;;; happen at all, and neither of them is in the markup: the page has to carry
+;;; the script, and the class names the script writes have to be the ones the
+;;; sheet styles -- a rename on one side is a silent no-op in the other, and the
+;;; menu comes back as the platform's.
+;;;
+;;; The third thing is the name the drawn control is announced by.  It is taken
+;;; from the menu's own `aria-label' or from the `<label>' tied to it, never from
+;;; the row it is showing -- a name that changes with the choice says nothing
+;;; about what the control is for -- so a menu drawn with neither is a menu whose
+;;; button has no name at all.
+
+(define menu-script
+  (call-with-input-file "pub/js/wm-select.js"
+    (lambda (port) (get-string-all port))))
+
+(define menu-suite
+  (suite "The menus the page draws"
+    (test "every page carries the script that draws its menus"
+      (let ((html (render (html-template G_
+                                         #:title "a page"
+                                         #:body '((p "x"))))))
+        (assert-true (if (string-contains html "class WmSelect") #t #f)
+          #:name "the draws are made by it")))
+
+    (test "the class the script writes is one the sheet draws"
+      (assert-true (if (string-contains menu-script "wm-select-list") #t #f)
+        #:name "the script names wm-select-list")
+      (assert-true (if (string-contains chord-sheet ".wm-select-list") #t #f)
+        #:name "and the sheet styles it")
+      (assert-true (if (string-contains chord-sheet ".wm-select-native") #t #f)
+        #:name "with the class that hides the select it replaced"))
+
+    (test "a menu drawn from a select with no label is still named"
+      (let ((html (render (sort-select G_
+                                      #:entity "songs"
+                                      #:user-sort "views-desc"))))
+        (assert-true (and (string-contains html "aria-label=\"sort order\"") #t)
+          #:name "the sort menu says what it sorts")))))
+
 (define (spec)
   (veritas-run locale-suite
     ascii-suite
@@ -970,4 +1015,5 @@ and `entity-placeholder' fill their own, and the suite renders them instead."
     escaping-suite
     glyph-suite
     chord-suite
+    menu-suite
     editing-suite))

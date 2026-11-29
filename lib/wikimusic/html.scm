@@ -354,6 +354,7 @@ the same string however it is nested."
                          "pub/js/file-base64.js"
                          "pub/js/metronome.js"
                          "pub/js/password-strength.js"
+                         "pub/js/wm-select.js"
                          "pub/js/guitarpro-player.js"
                          "pub/js/chord-player.js" "pub/js/tuner.js"
                          "pub/js/carousel.js")))
@@ -1038,6 +1039,14 @@ unchanged.  Everything else a page is built from is text."
 
                               (script ,(assoc-ref asset-library
                                                   "pub/js/password-strength.js"))
+
+                              ;; The menus: every `<select>` stays the control
+                              ;; a form submits and a screen reader describes,
+                              ;; and this draws the popup it opens in the
+                              ;; page's own colours (see
+                              ;; `pub/js/wm-select.js').
+                              (script ,(assoc-ref asset-library
+                                                  "pub/js/wm-select.js"))
 
                               (script ,(assoc-ref asset-library
                                                   "pub/js/guitarpro-player.js"))
@@ -1777,6 +1786,7 @@ unchanged.  Everything else a page is built from is text."
          (select (@ (onchange "window.location.href=this.value;")
                     (name "sort-select")
                     (id "sort-select")
+                    (aria-label ,(G_ "sort order"))
                     (class ,(mk-class '(px-3 py-2
                                              border-2
                                              border-persia-pink-300/25

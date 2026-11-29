@@ -58,6 +58,27 @@
   --wm-shadow: 0 1px 2px color-mix(in oklch, var(--wm-text) 7%, transparent),
                0 20px 44px -32px color-mix(in oklch, var(--wm-text) 60%, transparent);
   --wm-gradient: linear-gradient(100deg, var(--wm-brand) 8%, var(--wm-accent) 92%);
+
+  /* The menu a `select' opens, and the ink on it (see `pub/js/wm-select.js').
+
+     The face is opaque and is swapped whole with the theme rather than tinted:
+     a menu that hangs from a field of tinted glass is a menu whose rows are
+     read *through* that pane, which is half the page's colour and half the
+     platform's -- and an unreadable list is what that looks like.  The ink is
+     the page's own text rather than the brand's, because a menu is read and not
+     admired, and the accent is kept for the two states a reader is told apart:
+     the row that is chosen and the row the next Enter would take. */
+  --wm-menu-face: var(--wm-surface);
+  --wm-menu-ink: var(--wm-text);
+  --wm-menu-ink-dim: var(--wm-muted);
+  --wm-menu-edge: var(--wm-line-strong);
+  --wm-menu-hover: color-mix(in oklch, var(--wm-brand) 12%, transparent);
+  --wm-menu-chosen: color-mix(in oklch, var(--wm-brand) 18%, transparent);
+  --wm-menu-shadow: var(--wm-shadow);
+  /* The one colour that is not the accent: a menu a form refused to send says
+     so in red, because a form that refuses in silence is worse than one that
+     shouts. */
+  --wm-menu-refused: oklch(0.55 0.19 27);
 }
 
 [data-theme="dark"] {
@@ -77,6 +98,18 @@
   --wm-line-strong: color-mix(in oklch, var(--wm-text) 26%, transparent);
   --wm-shadow: 0 1px 2px rgb(0 0 0 / 0.45),
                0 24px 48px -32px rgb(0 0 0 / 0.9);
+  /* The menu is restated for the same reason the three tokens above are: it is
+     built from them, so a dark page would otherwise shade a row with the ink
+     of the light one.  The face stays opaque -- it is the surface the page is
+     read on, not a tint of the page behind it. */
+  --wm-menu-face: var(--wm-surface);
+  --wm-menu-ink: var(--wm-text);
+  --wm-menu-ink-dim: var(--wm-muted);
+  --wm-menu-edge: var(--wm-line-strong);
+  --wm-menu-hover: color-mix(in oklch, var(--wm-brand) 22%, transparent);
+  --wm-menu-chosen: color-mix(in oklch, var(--wm-brand) 30%, transparent);
+  --wm-menu-shadow: var(--wm-shadow);
+  --wm-menu-refused: oklch(0.72 0.16 27);
 }
 
 /* The wordmark: the name set tight and slightly heavier than the page's own
@@ -412,7 +445,11 @@ a:focus-visible .wm-wordmark-accent {
     min-width: 0;
   }
 
-  .wm-locale div > select {
+  /* The menu takes the whole row, whether or not a script drew it: the script
+     puts its control beside the select it hid, in the same div. */
+  .wm-locale div > select,
+  .wm-locale div > wm-select,
+  .wm-locale div > wm-select > .wm-select-control {
     width: 100%;
   }
 
@@ -868,6 +905,222 @@ a.wm-size-step:hover {
   color-scheme: dark;
 }
 
+/* ===== A menu the page draws itself =====
+
+   Every menu on the site (`wm-select' in `pub/js/wm-select.js'): a `<select>'
+   that the script has drawn a control and a menu for, because the list a
+   platform draws for a select is styled by the platform and not by the page --
+   the sort menu of a list is where that showed, opened on a dark page as a dark
+   face under the ink the page chose for a light one.
+
+   The control and the menu are two different surfaces and are said so here: the
+   control belongs to the surface it sits on and inherits its ink and its plate
+   from the classes the view gave the select, while the menu is its own opaque
+   face with its own ink, taken from the tokens above -- which is the whole of
+   why the entries are legible now.
+
+   Nothing here is what makes the control work.  The script draws these, the
+   `<select>` underneath still holds the value, and a reader whose script did
+   not load is handed the native select with its own popup: the script is what
+   marks the one it hid, so a page without it is a page untouched.
+
+   The element is a box of the control's own size, and it is created where the
+   select was, so the menu hangs from the control rather than from the field
+   around it.  Where that box is a flex item it is blockified by the container
+   and fills the column the select filled; inside a row it takes the width of
+   the control, which is what the control's own classes ask for. */
+
+wm-select {
+  position: relative;
+  display: block;
+}
+
+/* What the script hid, once it had something to put in its place. */
+
+.wm-select-native {
+  display: none;
+}
+
+/* The control takes the width of the select it replaced, measured by the
+   script, and its shape -- the gap between a value and a chevron -- is the only
+   thing decided here: the ink, the padding and the plate are the page's, which
+   are the classes the view wrote on the select and the script carried over. */
+
+.wm-select-control {
+  display: inline-flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  text-align: start;
+  transition: background 150ms ease;
+}
+
+.wm-select-value {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.wm-select-chevron {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  opacity: 0.7;
+  transition: transform 150ms ease;
+}
+
+.wm-select-open .wm-select-chevron {
+  transform: rotate(180deg);
+}
+
+/* The menu hangs from the control, on the side the script found room for: it
+   opens to the control's start edge and under it, and the two classes below are
+   the other two sides.  A menu whose control sits at the end of a row and one
+   whose control sits near the foot of a page both meet the edge of the screen,
+   and a menu that opens past it is a menu a reader cannot reach.
+
+   It is as wide as its widest row within the bounds of the page, and it scrolls
+   rather than reaching the bottom of a screen: a list of relations is as long as
+   the collection is. */
+
+.wm-select-list {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 0.35rem);
+  inset-inline-start: 0;
+  min-width: 100%;
+  max-width: min(24rem, 82vw);
+  max-height: min(22rem, 55vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.3rem;
+  border-radius: 0.85rem;
+  list-style: none;
+  background: var(--wm-menu-face);
+  box-shadow: 0 0 0 1px var(--wm-menu-edge), var(--wm-menu-shadow);
+  animation: wm-menu-in 150ms ease;
+}
+
+/* No room to the control's end edge: the menu grows the other way. */
+
+wm-select.wm-select-end .wm-select-list {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+/* No room under the control: it opens above it. */
+
+wm-select.wm-select-up .wm-select-list {
+  inset-block-start: auto;
+  inset-block-end: calc(100% + 0.35rem);
+}
+
+/* The element hides the menu with the attribute and not with the class, so a
+   page whose sheet did not load still gets a menu that is open or not. */
+
+.wm-select-list[hidden] {
+  display: none;
+}
+
+@keyframes wm-menu-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -0.25rem, 0) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.wm-select-option {
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.55rem;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 450;
+  line-height: 1.4;
+  color: var(--wm-menu-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+/* The row that is *chosen* and the row the keyboard is *on* are two states and
+   are drawn as two: a tint for what is already true, a ring for what the next
+   Enter would do.  A row under a pointer is a third: it takes the same tint as
+   far as the eye is concerned, because what a mouse is about to do and what the
+   keyboard is about to do are the same thing. */
+
+@media (hover: hover) and (pointer: fine) {
+  .wm-select-option:hover {
+    background: var(--wm-menu-hover);
+  }
+}
+
+.wm-select-option[aria-selected="true"] {
+  background: var(--wm-menu-chosen);
+  font-weight: 600;
+}
+
+.wm-select-option.wm-select-active {
+  background: var(--wm-menu-hover);
+  box-shadow: inset 0 0 0 1px var(--wm-menu-edge);
+}
+
+.wm-select-option[aria-selected="true"].wm-select-active {
+  background: var(--wm-menu-chosen);
+  box-shadow: inset 0 0 0 1px var(--wm-menu-edge);
+}
+
+/* The placeholder that opens a menu is not a place, so it is quieter than the
+   places, and a hairline says so.  It is also never drawn as the chosen row: on
+   the page a reader first meets, the placeholder *is* the selected option, and a
+   chosen-looking row that says "sort order" reads as an order already chosen. */
+
+.wm-select-option[data-value=""] {
+  color: var(--wm-menu-ink-dim);
+  border-block-end: 1px solid var(--wm-menu-edge);
+  margin-block-end: 0.25rem;
+}
+
+.wm-select-option[data-value=""][aria-selected="true"] {
+  background: transparent;
+  font-weight: 450;
+}
+
+/* A menu a form refused to send: the ring sits where the focus ring would, so
+   the control grows no box and moves nothing. */
+
+wm-select.wm-select-needed .wm-select-control {
+  box-shadow: 0 0 0 2px var(--wm-menu-refused);
+}
+
+/* ===== The menu the platform draws =====
+
+   A reader without the script -- or one whose script was blocked -- gets the
+   native `<select>`, and the platform draws its popup with the ink the select
+   carries and the face the platform chose.  A control whose ink was picked for a
+   card or a bar is then read against a face it was never picked for, which is
+   how the entries came to be unreadable in the first place.
+
+   So the popup's two colours are said here, for the selects the script has not
+   drawn, out of the same tokens the drawn menu uses.  It is the no-script answer
+   to the same problem and it costs nothing when the script runs: the select it
+   would colour is the one the script hides.  `:not(.wm-select-native)' is what
+   keeps the two apart -- the class is added by the script, to the select it has
+   replaced. */
+
+select:not(.wm-select-native) option {
+  color: var(--wm-menu-ink);
+  background-color: var(--wm-menu-face);
+}
+
 /* ===== A tablature is read as a grid of columns =====
 
    An ascii tab -- or a chord chart, or a lyric sheet -- is monospaced for a
@@ -1271,9 +1524,14 @@ not run the width of a desk. */
 @media (prefers-reduced-motion: reduce) {
   .wm-disclosure-mark,
   .wm-skip-link,
+  .wm-select-control,
+  .wm-select-chevron,
+  .wm-select-list,
+  .wm-select-option,
   .wm-tuner-needle,
   .wm-wordmark-accent {
     transition: none;
+    animation: none;
   }
 }
 

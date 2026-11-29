@@ -378,11 +378,16 @@ That is what its reader typed, the name of the account it was written from, or
                              #:name "video-url"
                              #:value video-url)
                      (div (@ (class ,(mk-class '(flex flex-col gap-1 max-w-prose))))
-                          (span (@ (class ,(mk-class '(text-sm
-                                                       font-semibold
-                                                       text-onyx-700
-                                                       dark:text-stone-300))))
-                                ,(G_ "what it is"))
+                          ;; The words above the menu name it, and as a `label'
+                          ;; they are also a target that reaches it: the menu the
+                          ;; page draws is named by its label, and a caption
+                          ;; beside a control is not a name.
+                          (label (@ (for "kind")
+                                    (class ,(mk-class '(text-sm
+                                                        font-semibold
+                                                        text-onyx-700
+                                                        dark:text-stone-300))))
+                                 ,(G_ "what it is"))
                           (select (@ (name "kind")
                                      (id "kind")
                                      (class "p-2 rounded-xl border-2 border-stone-700 dark:border-onyx-100 dark:text-stone-300 dark:bg-onyx-700/75 bg-stone-300/75 w-full"))

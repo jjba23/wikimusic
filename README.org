@@ -1130,6 +1130,18 @@ measured rather than assumed: the footer's ink and a tile's credit line are stat
 theme, because carrying the light theme's dark ink onto a dark surface is how
 text disappears.
 
+Every menu on the site is drawn by the page rather than by the platform.  The
+`<select>` stays the control -- its value, its change event and what a form
+submits are the browser's already, and so is the list a screen reader describes
+-- and =pub/js/wm-select.js= draws the button and the list it opens in the page's
+own colours, out of the tokens =pub/css/wikimusic.css= names once per theme
+(=--wm-menu-face= and the rest).  A reader whose script did not load meets the
+native control, whose popup is inked from those same tokens, so a menu is
+legible either way.  The drawn button is announced by the menu's name -- its
+`aria-label`, or the `<label>` tied to it -- and never by the row it happens to
+show, and it answers the keys a combobox answers: =Up=, =Down=, =Home=, =End=,
+=Enter=, =Space=, =Escape=, =Tab= and type-ahead.
+
 -------
 
 * On GNU Artanis
