@@ -26,6 +26,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 Nothing has landed since =v1.21.2=.  A change waits here under /Added/, /Changed/
 or /Fixed/, and the heading takes its version and its day when the release is cut.
 
+* v1.21.4 (2026-11-30)
+
+** Changed
+
+- The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
+
 * v1.21.3 -- 2026-11-30
 
 ** Changed
@@ -225,9 +231,3 @@ or /Fixed/, and the heading takes its version and its day when the release is cu
   with the name whole inside the detail column, and two to a row on a phone,
   where the six-to-a-row size a list page uses left each cover 110px wide and
   every name cut short.
-* 1.21.4 (2026-11-30)
-
-** Changed
-
-- The release logic is one ritual, the same in every project: `maak release' writes the copies, the notes, the commit, the tag, the push and the release on the forge.
-
