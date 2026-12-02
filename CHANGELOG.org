@@ -26,6 +26,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 Nothing has landed since =v1.21.2=.  A change waits here under /Added/, /Changed/
 or /Fixed/, and the heading takes its version and its day when the release is cut.
 
+* v1.21.5 (2026-12-02)
+
+** Changed
+
+- Builds against Guix master at ecbebf72 and the channel that carries jointhefreeworld 2.0.9; nothing else changed.
+
 * v1.21.4 (2026-11-30)
 
 ** Changed
