@@ -735,10 +735,10 @@ tabulation when the page knows one, and 120 otherwise.
 The beats in a bar the control opens with; the menu offers two, three, four
 and six.
 @end table"
-  (let ((tempo-id (format #f "~a-tempo" id))
-        (beats-id (format #f "~a-beats" id))
-        (label-class (mk-class '(dark:text-stone-300 text-stone-500 font-bold
-                                                     text-sm)))
+      (let ((tempo-id (format #f "~a-tempo" id))
+          (beats-id (format #f "~a-beats" id))
+          (label-class (mk-class '(dark:text-stone-300 text-onyx-700 font-bold
+                                                       text-sm)))
         (field-class (mk-class '(bg-stone-100/75 dark:bg-onyx-500
                                                  dark:text-stone-300
                                                  text-onyx-900
@@ -1317,7 +1317,7 @@ unchanged.  Everything else a page is built from is text."
                                     dark:border-onyx-100/25
                                     px-3))))
         ,(render-if-nempty (lambda (u)
-                             `(p (@ (class ,(mk-class '(text-sm text-stone-500))))
+                             `(p (@ (class ,(mk-class '(text-sm text-onyx-500))))
                                  ,(format #f "~a (~a) <~a>"
                                           (assoc-ref u "display_name")
                                           (assoc-ref u "username")
@@ -1325,15 +1325,15 @@ unchanged.  Everything else a page is built from is text."
                            (car (assoc-ref user-alist
                                            (assq-ref comment
                                                      'created-by))))
-        (p (@ (class ,(mk-class '(text-md text-stone-900))))
+        (p (@ (class ,(mk-class '(text-md text-onyx-900))))
            ,(assq-ref comment
                       'contents))
-        (p (@ (class ,(mk-class '(text-sm text-stone-500 dark:text-stone-300))))
+        (p (@ (class ,(mk-class '(text-sm text-onyx-500 dark:text-stone-300))))
            ,(assq-ref comment
                       'created-at))
         ,(render-if-nempty (lambda (at)
                              `(p (@ (class ,(mk-class '(text-sm italic
-                                                                text-stone-500
+                                                                text-onyx-500
                                                                 dark:text-stone-300))))
                                  ,(G_ "edited")))
                            (assq-ref comment
@@ -1655,7 +1655,7 @@ unchanged.  Everything else a page is built from is text."
                                 ,(mono (assq-ref x
                                                  'identifier)
                                        #:size '(text-sm)
-                                       #:color '(text-stone-500
+                                       #:color '(text-onyx-500
                                                  dark:text-stone-500))
                                 ,(icon-button #:icon 'copy
                                               #:content "copy"

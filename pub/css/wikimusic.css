@@ -41,9 +41,15 @@
      names one of them still says what it said.  The tokens below are the ones
      the interface layer at the end of this sheet is drawn with: a warm paper, a
      rose that holds its contrast at reading size, and the amber that finishes a
-     gradient beside it rather than a second pink. */
-  --wm-brand: oklch(0.60 0.185 355);
-  --wm-brand-hover: oklch(0.52 0.185 355);
+     gradient beside it rather than a second pink.
+
+     The rose is at 0.54 of lightness because a page paints it two ways: as ink
+     on the paper (5.3:1 there, 4.7:1 on the tint a hover lays under it) and as
+     the fill of a control whose label is white (5.4:1).  At the 0.60 it used to
+     sit at, an ink read 4.1:1 on the paper -- under the 4.5:1 a line of text
+     needs -- and a button's own label 4.4:1. */
+  --wm-brand: oklch(0.54 0.185 355);
+  --wm-brand-hover: oklch(0.46 0.185 355);
   --wm-accent: oklch(0.68 0.14 62);
   --wm-ink: oklch(0.2588 0.0044 247.95);
   --wm-paper: oklch(0.987 0.0013 286.37);
@@ -698,7 +704,9 @@ a.wm-size-step:hover {
   justify-content: center;
   padding: 0.3rem 0.7rem;
   border-radius: 9999px;
-  color: color-mix(in oklch, var(--wm-ink) 62%, transparent);
+  /* 70% of the ink, not 62%: a share of the page behind it is a quiet word, but
+     at 62% it read 4.46:1 -- a hair under the 4.5:1 small text needs. */
+  color: color-mix(in oklch, var(--wm-ink) 70%, transparent);
   font-size: 0.85rem;
   font-weight: 600;
   text-decoration: none;
@@ -721,7 +729,10 @@ a.wm-size-step:hover {
 
 .wm-choice-option[aria-current="true"] {
   background: var(--wm-brand);
-  color: white;
+  /* Not `white': the dark theme's brand is a light rose, and a white word on it
+     read 2:1 -- a control that says which choice is in use by hiding it.  The
+     token is the label a filled control carries in the theme it is drawn in. */
+  color: var(--wm-on-brand);
 }
 
 /* ===== The search =====
@@ -2097,7 +2108,10 @@ not run the width of a desk. */
 }
 
 .wm-thumb-up {
-  --wm-thumb-ink: oklch(0.52 0.13 150);
+  /* 0.48 rather than 0.52: the count is read on the chip the ink tints itself,
+     and at 0.52 it read 4.4:1 there -- a hair under the 4.5:1 small text
+     needs. */
+  --wm-thumb-ink: oklch(0.48 0.13 150);
 }
 
 .wm-thumb-down {

@@ -242,7 +242,7 @@
                                                          border-2
                                                          shadow-md))
                                         (label-css '(text-sm font-bold
-                                                             text-stone-500
+                                                             text-onyx-700
                                                              dark:text-stone-300))
                                         (input-flex-css '(my-2 flex flex-row
                                                                gap-1)))

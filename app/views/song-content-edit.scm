@@ -111,7 +111,7 @@
                        #:required #t
                        #:autofocus (if song-content-identifier #f #t))
                (label (@ (class ,(mk-class '(dark:text-stone-300
-                                             text-stone-500 font-bold text-sm
+                                             text-onyx-700 font-bold text-sm
                                              mt-3))))
                       ,(G_ "PDF contents"))
                (input (@ (type file)
@@ -182,7 +182,7 @@
                ;; reader nothing to click and the route a filename where a
                ;; file should have been.
                (label (@ (class ,(mk-class '(dark:text-stone-300
-                                             text-stone-500 font-bold text-sm
+                                             text-onyx-700 font-bold text-sm
                                              mt-3))))
                       ,(G_ "Guitar Pro 5 tab (.gp5)"))
                (input (@ (type file)

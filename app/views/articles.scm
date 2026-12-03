@@ -146,12 +146,12 @@ That is what its reader typed, the name of the account it was written from, or
                                     dark:text-stone-300))))
              ,author)
           (p (@ (class ,(mk-class '(text-md
-                                    text-stone-900
+                                    text-onyx-900
                                     dark:text-stone-100
                                     whitespace-pre-wrap))))
              ,(or (assq-ref comment 'contents) ""))
           (p (@ (class ,(mk-class '(text-sm
-                                    text-stone-500
+                                    text-onyx-500
                                     dark:text-stone-300))))
              ,(or (assq-ref comment 'created-at) "")))))
 

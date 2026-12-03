@@ -493,7 +493,7 @@ more than one tab has no ambiguity about which it is addressing."
              ;; One small vocabulary for the two controls that are fields
              ;; rather than buttons, so they read as the same kind of thing
              ;; the rest of the site's forms are made of.
-             (label-class (mk-class '(dark:text-stone-300 text-stone-500
+             (label-class (mk-class '(dark:text-stone-300 text-onyx-700
                                                           font-bold text-sm)))
              (field-class (mk-class '(bg-stone-100/75 dark:bg-onyx-500
                                                       dark:text-stone-300
