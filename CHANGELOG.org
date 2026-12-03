@@ -23,8 +23,32 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
-Nothing has landed since =v1.21.7=.  A change waits here under /Added/, /Changed/
-or /Fixed/, and the heading takes its version and its day when the release is cut.
+** Fixed
+
+- The stylesheet a page reads keeps the classes a page asks for.  `maak
+  olive-css' read the classes of an `(mk-class '(...))` argument alone, so every
+  class a view wrote any other way was pruned away and the page lost it: the
+  footer's gutter (`px-6`), the colour washed behind the page (`w-196`,
+  `blur-3xl`), the ink of a link (`text-jeans-blue-500`), everything handed to a
+  component as `#:extra-classes` or spliced into a helper's own list.  The scan
+  now reads the quoted lists a source writes, wherever it writes them, with
+  Guile's reader rather than a pattern, so a class list nested in the row it
+  belongs to is read as well.
+- It reads the framework's sources too: a hygguile component names classes of its
+  own (`sr-only`, `animate-spin`, `hidden`, the ink a hover paints) that no view
+  names again, and their rules were dropped with them.  `pub/css/wikimusic.olive.min.css`
+  is 23 KB rather than 13 KB, and the suite now holds every class of an error
+  page against the sheets that page reads, so a class lost to the prune fails
+  the build rather than the page.
+- Text set in the ink of the dark theme on a light page is dark ink again.  The
+  palette keeps `stone` for what is read on a dark surface and `onyx` for what
+  is read on a light one, and a comment's body, a song's identifier, the labels
+  of the metronome and of the upload fields had the light one on cream: 1.3:1
+  where a line of text needs 4.5:1.  The same review darkened the brand to
+  `oklch(0.54 0.185 355)` -- at 0.60 its ink read 4.1:1 on the paper and a white
+  label on it 4.4:1 -- the thumb and the share of the answered option, which sat
+  at 4.4:1 on their own tint, and the label of a chosen reading option, which
+  was white on the dark theme's light rose at 2:1.
 
 * v1.22.0 (2026-12-03)
 
