@@ -26,6 +26,36 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 Nothing has landed since =v1.22.1=.  A change waits here under /Added/, /Changed/
 or /Fixed/, and the heading takes its version and its day when the release is cut.
 
+* v1.22.1 (2026-12-03)
+
+** Changed
+
+- The stylesheet a page reads keeps the classes a page asks for.  `maak olive-css`
+  read the classes of an `(mk-class '(...))` argument alone, so every class a view
+  wrote any other way was pruned away and the page lost it: the footer's gutter
+  (`px-6`), the colour washed behind the page (`w-196`, `blur-3xl`), the ink of a
+  link (`text-jeans-blue-500`), everything handed to a component as
+  `#:extra-classes` or spliced into a helper's own list.  The scan reads every
+  quoted list a source writes, with Guile's reader, and it reads the framework the
+  markup is built with as well -- hygguile's components name `sr-only`,
+  `animate-spin` and `hidden` for themselves -- so
+  `pub/css/wikimusic.olive.min.css` is 23 KB rather than 13 KB and carries what the
+  pages ask for.  The suite holds every class of an error page against the sheets
+  that page reads now, so a class lost to the prune fails the build rather than the
+  page.
+  
+  Text set in the dark theme's ink on a light page is dark ink again: the palette
+  keeps `stone` for what is read on a dark surface and `onyx` for what is read on a
+  light one, and a comment's body, a song's identifier and the labels of the
+  metronome and the upload fields carried the light one on cream, at 1.3:1 where a
+  line of text needs 4.5:1.  The brand moved to `oklch(0.54 0.185 355)` -- at 0.60
+  it read 4.1:1 as ink on the paper and 4.4:1 as the fill of a button whose label
+  is white -- the answered thumb and the answered share to a step that holds on
+  their own tint, and the label of a chosen reading option takes the theme's own
+  label ink instead of white.  Measured in a browser on the error page and a song
+  page, in both themes: no text under WCAG AA, where the song page had ten such
+  pairs in the light theme and five in the dark.
+
 * v1.22.0 (2026-12-03)
 
 ** Changed
