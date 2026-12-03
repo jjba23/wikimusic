@@ -23,26 +23,8 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
-** Changed
-
-- The interface's scripts are written in TypeScript.  The eleven files a page
-  carries -- the drawn menus, the metronome, the tuner, the chord guide, the
-  tablature player, the carousel, the auto-scrolling tab, the password meter,
-  the two small helpers and the analytics ping -- live in `src/js' as `.ts', and
-  `maak js' compiles them into `pub/js', where the shell reads them: one file per
-  script, the same names in and out.  The compiled files are checked in for the
-  same reason the pruned stylesheet is -- a checkout serves a page without a
-  compiler -- and the suite compiles the sources again and compares the result
-  byte for byte, so a script edited and never compiled fails the build and names
-  itself rather than a page running the version before it.
-- The scripts are checked under `strict`: a value that may be missing is handled
-  or refused rather than read.  The behaviour is the same one -- the eleven files
-  were driven in a browser before and after the port, and the metronome, the
-  drawn menu, the chord guide and the carousel answered identically, with no
-  script error on either page.  `maak dev' compiles before it starts the server
-  and watches `ts' as well as `scm' and `css', so a save is the page served next.
-  The compiler is pinned in `manifest.scm' (`node-typescript' 6.0.3) beside the
-  rest of the build.
+Nothing has landed since =v1.23.0=.  A change waits here under /Added/, /Changed/
+or /Fixed/, and the heading takes its version and its day when the release is cut.
 
 * v1.22.1 (2026-12-03)
 
