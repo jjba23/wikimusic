@@ -26,6 +26,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 Nothing has landed since =v1.21.7=.  A change waits here under /Added/, /Changed/
 or /Fixed/, and the heading takes its version and its day when the release is cut.
 
+* v1.22.0 (2026-12-03)
+
+** Changed
+
+- The stylesheet a page reads is generated rather than downloaded: `maak olive-css' fetches the stylesheet the pinned Olive CSS release (2.3.0) ships for WikiMusic, reads the classes `app' and `lib' name, and keeps only the rules they reach, so `pub/css/wikimusic.olive.min.css' is 13 KB instead of 1.3 MB.  Six classes asked for an opacity step Olive CSS does not generate (`/15', `/20', `/40', `/70') and now use the steps it has, and `text-base', which is not a utility, is `text-md' -- two fixes that turn tints which painted nothing into tints; the build now names such a class and fails while it remains.
+
 * v1.21.7 (2026-12-02)
 
 ** Changed
