@@ -26,6 +26,42 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 Nothing has landed since =v1.23.0=.  A change waits here under /Added/, /Changed/
 or /Fixed/, and the heading takes its version and its day when the release is cut.
 
+* v1.23.0 (2026-12-03)
+
+** Changed
+
+- The interface's scripts are written in TypeScript.  The eleven files a page
+  carries -- the drawn menus, the metronome, the tuner, the chord guide, the
+  tablature player, the carousel, the auto-scrolling tab, the password meter, the
+  two small helpers and the analytics ping -- live in `src/js` as `.ts`, and
+  `maak js` compiles them into `pub/js`, where the shell reads them: one file per
+  script, the same names in and out, so no view, no asset list and no test moves.
+  
+  They are global scripts and not modules, because every name the markup reaches
+  is a global and a module's `export {}` would be a syntax error in a classic
+  `<script>`; the root `tsconfig.json` says so, with `strict` on and
+  `noEmitOnError`, and with no `"use strict"` prologue added to a page that did not
+  have one.
+  
+  The compiled files are checked in for the same reason the pruned stylesheet is:
+  a checkout serves a page without a compiler.  The compiler cannot say whether the
+  file it would write is the file that is checked in, so the suite compiles the
+  sources into a directory of its own and compares them with `pub/js` byte for
+  byte, naming the script that has drifted -- a script edited and never compiled
+  used to be a page quietly running the version before it.
+  
+  What `strict` caught on the way: a `FileReader` result read as a string, a
+  `select` read as an element with a `value`, the audio interface Safari spells
+  differently, and the alphaTab API in the tablature player, which is now described
+  by the part of it this project actually uses.  The behaviour is the same one: the
+  metronome, the drawn menu, the chord guide and the carousel were driven in a
+  browser before and after the port and answered identically, with no script error
+  on either page.
+  
+  `maak dev` compiles before it starts the server and watches `ts` as well as `scm`
+  and `css`, so a save is the script the next page serves.  The compiler is pinned
+  in `manifest.scm` (`node-typescript` 6.0.3) beside the rest of the build.
+
 * v1.22.1 (2026-12-03)
 
 ** Changed
