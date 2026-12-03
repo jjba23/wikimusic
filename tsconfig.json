@@ -1,0 +1,59 @@
+// wikimusic - the free music knowledge encyclopaedia
+//
+// SPDX-License-Identifier: MIT
+// Copyright © Josep Bigorra <jjbigorra@gmail.com>
+//
+// The scripts a page carries are TypeScript sources in `src/js', compiled into
+// the tree the instance serves.  A page inlines `pub/js/<name>.js' -- the shell
+// reads it with `build-asset-library' -- so the compiled file is what a browser
+// runs, and it is checked in because a checkout has to serve a page without a
+// compiler.  `maak js' writes those files; `test/veritas/unit/js-spec.scm'
+// compiles them again and refuses a tree where they have drifted.
+{
+  "compilerOptions": {
+    // ES2020 is what every browser the site supports already runs, and it keeps
+    // a compiled script the same shape as the source a reader can follow.
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    // No `@types` package is installed or wanted: the scripts talk to the DOM
+    // and nothing else, so `lib` above is the whole of the ambient surface.
+    "types": [],
+
+    // `module: none` is the decision this file exists for: a script is inlined
+    // into a page, so it is a global script and not a module -- there is no
+    // `import`, no `export`, and no `export {}' tsc would otherwise leave in the
+    // output (which a classic `<script>' refuses to parse).  Anything a script
+    // needs from another one it reads off `window', as it always has.
+    //
+    // shortcut: TypeScript 6 deprecates `module: none' and drops it in 7, so the
+    // deprecation is silenced here rather than the guarantee given up; when the
+    // channel's `node-typescript' moves past 6, revisit this -- the replacement
+    // is `module: esnext' with `moduleDetection: auto', which leaves a file
+    // without imports a global script and emits no wrapper for it.
+    "module": "none",
+    "ignoreDeprecations": "6.0",
+
+    // The suite and this build read the same compiler: a type error fails
+    // `maak js' rather than being written out and discovered in a browser.
+    "strict": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmitOnError": true,
+    // No `"use strict"' prologue in the output: a page inlines these scripts
+    // beside markup and handlers that are not strict, and the refactor that
+    // made them TypeScript is not the change that gets to alter what they mean
+    // at run time.  The checking above is strict either way.
+    "alwaysStrict": false,
+
+    // The output is checked in, so it is written the way the rest of the tree
+    // is: LF endings, and the comments a script carries kept -- what a
+    // maintainer reads in `src/js' is what a reader of `pub/js' finds too.
+    "newLine": "lf",
+
+    "rootDir": "src/js",
+    "outDir": "pub/js"
+  },
+  "include": ["src/js/**/*.ts"]
+}

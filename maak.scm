@@ -9,7 +9,7 @@
             i18n-compile i18n-compile* i18n-extract* i18n-init* i18n-init-en 
             i18n-init-es i18n-init-ja i18n-init-nl i18n-merge i18n-merge* 
             i18n-new-template i18n-source-globs i18n-update-template 
-            import-production-database import-production-env init-db 
+            import-production-database import-production-env init-db js
             kill-server migrate olive-css production-server repl server slurp 
             test vendor-assets version version-check sync-version release)
   #:use-module (maak maak)
@@ -64,7 +64,7 @@
   '(en_US nl_NL es_ES ja_JP))
 
 (define hot-reload-file-types
-  '(scm css js))
+  '(scm css ts))
 
 ;;; The Emacs Lisp script to run for publishing the manual.
 ;;;
@@ -202,6 +202,29 @@ Args: update? represents whether we should update a template or create a new one
          "'((@ (openapi-generator cli) main!) (list \"generate\" \"--config\" \"openapi/openapi-generator.yaml\" \"--check\"))'")
    #:verbose? #t))
 
+;;; The scripts a page carries are written in TypeScript and compiled into the
+;;; tree the instance serves.  A page inlines `pub/js/<name>.js' -- it is read by
+;;; `build-asset-library' when the shell is built -- so the compiled file is what
+;;; a browser runs, and `src/js/<name>.ts' is what a person edits.
+;;;
+;;; The compiled files are checked in for the same reason the pruned stylesheet
+;;; is: they are what an instance serves, and a checkout has to run without a
+;;; compiler.  `js' rewrites them, and the suite refuses a tree whose compiled
+;;; script is not what its source says (see `test/veritas/unit/js-spec.scm').
+(define (js)
+  "Compile the interface's scripts from `src/js' into `pub/js'."
+  (time-machine-manifest-shell (list "tsc" "--project" "tsconfig.json")
+                               #:verbose? #t)
+  (let ((scripts (filter (lambda (name)
+                           (string-suffix? ".js" name))
+                         (scandir "pub/js"))))
+    (log-info "js: ~a script(s), ~a bytes in pub/js"
+              (length scripts)
+              (apply + (map (lambda (name)
+                              (stat:size (stat (string-append "pub/js/"
+                                                              name))))
+                            scripts)))))
+
 (define (docs)
   "Generate the Scheme API reference and render it as HTML.
 
@@ -292,6 +315,14 @@ which is where a reader of the site is sent."
              "-exec" "sift" "format" "--write" "{}" ";")
        #:verbose? #t))
 
+;;; What a developer's save is followed by.  The scripts a page carries are
+;;; compiled before the server starts, so editing a `.ts' file is editing what
+;;; the next page serves rather than the file before it -- a page inlines the
+;;; compiled script, and a server started on a source that was never compiled
+;;; serves the version before the one just written.
+(define hot-reload-command
+  "tsc --project tsconfig.json && maak server")
+
 (define (hot-reload)
   "Hot-reloading developer's setup."
   (time-machine-manifest-shell (list "watchexec"
@@ -303,7 +334,7 @@ which is where a reader of the site is sent."
                                      "--on-busy-update=restart"
                                      "--shell" "bash"
                                      "--watch" "." "--"
-                                     "maak" "server")))
+                                     "bash" "-c" hot-reload-command)))
 
 (define (hr)
   "Alias to hot-reloading."

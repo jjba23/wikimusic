@@ -29,6 +29,9 @@
              (gnu packages sqlite)
              (gnu packages texinfo)
              (gnu packages autotools)
+             ;; `node-typescript' is here: the interface's scripts are
+             ;; TypeScript sources compiled into `pub/js'.
+             (gnu packages node-xyz)
              ((guix licenses)
               #:prefix license:)
              ((jointhefreeworld packages guile)
@@ -368,6 +371,11 @@ projects are installed under share/olive-css/resources/css.")
                           ;; The test suite under test/veritas/unit is written
                           ;; for veritas; maak's `test' target runs it.
                           guile-veritas
+                          ;; The scripts a page carries are written in
+                          ;; `src/js' and compiled into `pub/js'; maak's `js'
+                          ;; task runs this compiler, and the suite compiles
+                          ;; them again to check the checked-in files.
+                          node-typescript
                           guile-curl
                           sqlite
                           guile-gcrypt
