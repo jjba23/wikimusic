@@ -32,7 +32,8 @@
   #:use-module (srfi srfi-1)
   #:use-module ((wikimusic html) #:select (page-stylesheets))
   #:use-module ((wikimusic olive-css)
-                #:select (stylesheet stylesheet-file defines-class?))
+                #:select (stylesheet stylesheet-file defines-class?
+                          scan-directories))
   #:export (spec))
 
 (define sheet
@@ -54,5 +55,43 @@
       (assert-true (defines-class? sheet "text-onyx-500")
         #:name "and the colour it is set in"))))
 
+;;; The regression this suite exists for: a prune reads the classes of the
+;;; argument `mk-class' is handed, and when it read nothing else a page lost
+;;; every class a view wrote any other way -- the gutter of the footer
+;;; (`px-6'), the colour behind the page (`w-196', `blur-3xl'), the ink of a
+;;; link (`text-jeans-blue-500') -- and lost, too, the classes a framework
+;;; component names for itself (`sr-only', `animate-spin', `hidden').
+;;;
+;;; The three below are one of each shape: a class handed to a helper of this
+;;; project's in a quasiquoted list, one a keyword argument carries, and one no
+;;; source here writes at all -- it is hygguile's.  A sheet that carries them is
+;;; a sheet pruned to what the pages render rather than to one helper's argument.
+(define coverage-suite
+  (suite "What the prune keeps"
+    (test "the classes a page is built from outlive the prune"
+      (for-each (lambda (entry)
+                  (assert-true (defines-class? sheet (car entry))
+                    #:name (cdr entry)))
+                '(("px-6" . "the gutter a footer keeps")
+                  ("w-196" . "the width of a wash behind the page")
+                  ("text-jeans-blue-500" . "the ink of a link"))))
+
+    (test "the classes a framework component names outlive it too"
+      (for-each (lambda (entry)
+                  (assert-true (defines-class? sheet (car entry))
+                    #:name (cdr entry)))
+                '(("sr-only" . "the label only a screen reader reads")
+                  ("animate-spin" . "the turn of a control that is busy")
+                  ("hidden" . "the fold of a panel that is closed"))))
+
+    (test "the scan reads the framework's sources as well as this project's"
+      (let ((directories (scan-directories)))
+        (assert-true (> (length directories) 3)
+          #:name "the views, the scripts and the framework beside them")
+        (for-each (lambda (directory)
+                    (assert-true (file-exists? directory)
+                      #:name (format #f "~a is a directory" directory)))
+                  directories)))))
+
 (define (spec)
-  (veritas-run stylesheet-suite))
+  (veritas-run stylesheet-suite coverage-suite))

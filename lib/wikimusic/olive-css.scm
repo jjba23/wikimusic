@@ -9,14 +9,17 @@
 ;;; ones this site does, so the release stylesheet is almost four megabytes of
 ;;; rules and a page reads a few hundred of them.  The pruner keeps the rules
 ;;; whose classes appear in the sources, and what it writes is what
-;;; `page-stylesheets' links -- sixteen kilobytes rather than four megabytes.
+;;; `page-stylesheets' links -- twenty-odd kilobytes rather than four megabytes.
 ;;;
-;;; The views hand their classes to `mk-class' as quoted symbol lists, so the
-;;; scan reads sources rather than rendered pages: the `scheme' mode follows
-;;; every `(mk-class '(...))' argument, and the SXML attributes beside it.  It
-;;; reads `app' and `lib', the two directories a page is rendered from, rather
-;;; than the whole checkout: the built manual, the vendored node modules and a
-;;; saved page under `.freebuff' all name classes no page asks for.
+;;; The views name their classes by quoting them, so the scan reads sources
+;;; rather than rendered pages.  What it reads is `app', `lib' and the scripts
+;;; under `pub/js' -- the directories a page is rendered from, rather than the
+;;; whole checkout: the built manual, the vendored node modules and a saved
+;;; page under `.freebuff' all name classes no page asks for -- and the sources
+;;; of the framework components those views build their markup with, because a
+;;; component names classes of its own (`hidden', `sr-only', the hover ink of a
+;;; button).  It reads every quoted list in them, not only the argument of one
+;;; helper: see `quoted-class-lists'.
 ;;;
 ;;; One place knows the file fetched, the file written and the scan between
 ;;; them, so the build script and its test cannot drift: the script calls
@@ -26,7 +29,9 @@
 ;;; `undefined-classes' is the other half of the report: the names a view asks
 ;;; for that no stylesheet defines.  A class in that list paints nothing, and it
 ;;; is a mistake in a view rather than in the prune -- a step Olive CSS does not
-;;; generate, or a hook a script reads.
+;;; generate, or a hook a script reads.  It is built from `named-classes', the
+;;; narrow reading, because only the class a view names as a class is a mistake
+;;; when nothing paints it: a quoted list also holds the data a page shows.
 
 (define-module (wikimusic olive-css)
   #:declarative? #t
@@ -39,6 +44,7 @@
             stylesheet-file
             scan-directories
             scanned-classes
+            named-classes
             defines-class?
             undefined-classes
             unsupported-steps
@@ -58,21 +64,138 @@
 (define stylesheet-file
   "pub/css/wikimusic.olive.min.css")
 
-;;; The directories a page is rendered from: the views that write it and the code
-;;; that feeds them.
-(define scan-directories
-  '("app" "lib"))
+;;; The directories this project renders a page from, and the language each is
+;;; written in: the views and the code that feeds them are Scheme, and the
+;;; scripts under `pub/js' name the classes they toggle on a page that is
+;;; already drawn (`opacity-40' on a metronome's lamp).
+(define scan-targets
+  '(("app" . scheme) ("lib" . scheme) ("pub/js" . js)))
+
+;;; The framework modules a view builds its markup with.  A component names
+;;; classes of its own -- `hidden', `sr-only', `animate-spin', the ink a hover
+;;; paints -- and no view names them again, so a sheet pruned to this project's
+;;; sources alone drops the rules they reach: a spinner that does not spin, a
+;;; skip link in the corner of the page.
+(define markup-modules
+  '("hygguile/hygguile.scm" "kracht/prelude.scm" "orgwebalchemy/html.scm"))
+
+(define (module-source-directory module)
+  "The directory MODULE's sources are installed in.
+
+A module the build cannot find is an error rather than a directory quietly
+skipped: a scan that reads less than it means to writes a stylesheet that
+paints less than the page asks for, which is the fault this module exists to
+prevent."
+  (let ((path (false-if-exception (%search-load-path module))))
+    (unless path
+      (error "olive-css: no source found for the module" module))
+    ;; `<site>/hygguile/hygguile.scm' is installed under the directory every
+    ;; module of that package sits in.  The path is resolved first: a profile
+    ;; reaches a package through a symlink, and a walk that does not follow one
+    ;; reads nothing at all.
+    (dirname (dirname (canonicalize-path path)))))
+
+(define (scan-directories)
+  "The directories the scan reads: this project's own, and the framework's."
+  (delete-duplicates (append (map car scan-targets)
+                             (map module-source-directory markup-modules))))
+
+;;; A view names its classes by quoting them and hands the list to whatever
+;;; draws the element: `(mk-class '(...))' here, `#:extra-classes '(...)' to a
+;;; component, `(ambient-wash `(,@wash-classes w-196))' to a helper of this
+;;; project's.  The `scheme' mode reads the classes of a call to one helper --
+;;; `mk-class', unless a build names another -- so every class handed to
+;;; anything else was invisible to the prune, and its rule was thrown away:
+;;; a page with no gutter, no ink on a link, no colour behind it.
+;;;
+;;; This reader takes every quoted list in a file instead, and it reads the
+;;; sources with `read' rather than a regular expression: a class list nests in
+;;; the row it belongs to (`'(500 warning (text-redwood-700 dark:text-redwood-300))'),
+;;; and only a reader tells that from a word inside a string or a comment.  A
+;;; quoted list that holds something other than classes -- a status code, a
+;;; locale, a column name -- is read as names too, and a name no rule carries
+;;; keeps no rule, so what it costs is a longer report rather than a rule nobody
+;;; asked for.
+(define (quoted-class-lists text)
+  "The class names every quoted list in TEXT names."
+  (let loop ((port (open-input-string text))
+             (found '()))
+    (catch #t
+           (lambda ()
+             (let ((form (read port)))
+               (if (eof-object? form)
+                   found
+                   (loop port (append (quoted-classes form) found)))))
+           ;; A file the reader cannot finish -- the scripts under `pub/js' are
+           ;; not Scheme -- keeps what was read of it: a name kept by mistake
+           ;; costs a few bytes, a name missed paints nothing.
+           (lambda (key . args) found))))
+
+(define (quoted-classes form)
+  "The class names FORM quotes or quasiquotes, at any depth of its own list."
+  (cond
+    [(and (pair? form) (memq (car form) '(quote quasiquote)))
+     (datum-classes (cadr form))]
+    [(pair? form)
+     (append (quoted-classes (car form))
+             (quoted-classes (cdr form)))]
+    [else '()]))
+
+(define (datum-classes datum)
+  "The class names DATUM holds, the way a class list writes them."
+  (cond
+    [(symbol? datum) (class-names-in-text (symbol->string datum))]
+    [(string? datum) (class-names-in-text datum)]
+    [(pair? datum) (append (datum-classes (car datum))
+                           (datum-classes (cdr datum)))]
+    [(vector? datum) (datum-classes (vector->list datum))]
+    [else '()]))
+
+(define (scan-classes directory mode)
+  "The class names DIRECTORY's sources name, read as MODE reads them.
+
+The quoted-list reader is for the Scheme files alone: a script names the classes
+it toggles in a string, and reading JavaScript as Scheme would find only the
+words a reader mistakes for a list."
+  (parameterize ((scan-mode mode)
+                 (scan-extractors (if (eq? mode 'scheme)
+                                      (list quoted-class-lists)
+                                      '())))
+    (scan-used-classes directory)))
 
 (define (scanned-classes)
-  "The classes this project's sources name, escaped the way CSS spells them.
+  "Every class name this project's sources name, escaped as CSS spells them.
 
-The two directories are read one at a time, because the pruner takes one
-directory per call and the answer is their union: a class in either is a class
-a page can render."
-  (delete-duplicates (append-map (lambda (directory)
-                                   (parameterize ((scan-mode 'scheme))
-                                     (scan-used-classes directory)))
-                                 scan-directories)))
+This is what the prune keeps rules for, so it is read as widely as the sources
+allow: a class written in a quoted list anywhere is a class a page can render.
+The directories are read one at a time, because the pruner takes one directory
+and one language per call and the answer is their union."
+  (delete-duplicates
+   (append (append-map (lambda (target)
+                         (scan-classes (car target) (cdr target)))
+                       scan-targets)
+           (append-map (lambda (module)
+                         (scan-classes (module-source-directory module)
+                                       'scheme))
+                       markup-modules))))
+
+(define (named-classes)
+  "The class names this project's markup names as classes.
+
+The report is built from these rather than from `scanned-classes': a quoted list
+also holds what a page says about a row -- a status code, a locale, the path of a
+route -- and a report that names all of that points at nothing.  What is read
+here is the name a view hands to `mk-class' and the class attribute beside it,
+which is the shape of a class and of nothing else."
+  (delete-duplicates
+   (append (append-map (lambda (target)
+                         (parameterize ((scan-mode (cdr target)))
+                           (scan-used-classes (car target))))
+                       scan-targets)
+           (append-map (lambda (module)
+                         (parameterize ((scan-mode 'scheme))
+                           (scan-used-classes (module-source-directory module))))
+                       markup-modules))))
 
 (define (defines-class? sheet class)
   "True when SHEET selects on CLASS, in a rule or in a state of one.
@@ -114,7 +237,7 @@ is looked for at one of those boundaries: `.p-2{' and `.p-2,' are rules, while
   (let ((sheet (sheet-text)))
     (remove (lambda (class)
               (defines-class? sheet class))
-            (scanned-classes))))
+            (named-classes))))
 
 (define (without-opacity-step class)
   "CLASS without the `/<step>' it carries, or CLASS itself when it has none.
@@ -148,7 +271,7 @@ rule the prune dropped."
               (and (string-index class #\/)
                 (defines-class? sheet (without-opacity-step class))
                 (not (defines-class? sheet class))))
-            (scanned-classes))))
+            (named-classes))))
 
 (define (prune-stylesheet!)
   "Write the stylesheet the pages read, pruned to the classes they use.
@@ -162,6 +285,11 @@ as the names a rule carries, and `preserved-classes' takes them the way the
 markup writes them -- `bg-x-500/50', not `bg-x-500\\/50' -- so they are
 unescaped on the way in and escaped again by the pruner."
   (parameterize ((scan-mode 'manifest)
+                 ;; The tree the prune writes into, which is the one the pages
+                 ;; are served from: the pruner looks there for the classes a
+                 ;; build of its own did not name, and finds nothing to name
+                 ;; because the scan above already ran.
+                 (artifact-path "pub")
                  (preserved-classes (map unescape-class-name
                                          (scanned-classes)))
                  (base-stylesheet-path shipped-stylesheet)

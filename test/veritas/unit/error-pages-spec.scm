@@ -31,6 +31,8 @@
                 #:select (sxml->xml-string))
   #:use-module ((wikimusic html)
                 #:select (page-stylesheets))
+  #:use-module ((wikimusic olive-css)
+                #:select (defines-class?))
   #:use-module (app views error)
   #:export (spec))
 
@@ -68,29 +70,28 @@ style elements of its own."
                  (string-join (all-matches "<style[^>]*>(.*?)</style>" html)
                               "")))
 
+(define (escape-name class)
+  "Return CLASS spelled the way a selector escapes it.
+
+Olive writes `.bg-stone-100\\/75' and `.hover\\:bg-stone-100\\/75': the characters
+its utility names carry are escaped, so a name is looked for in its escaped
+spelling.  That is also what keeps a class from being found inside a longer one
+-- `.hover:bg-stone-100/75' holds `hover:' between its dot and the rest."
+  (list->string (append-map (lambda (char)
+                              (if (or (char-alphabetic? char)
+                                    (char-numeric? char)
+                                    (char=? char #\-))
+                                (list char)
+                                (list #\\ char)))
+                            (string->list class))))
+
 (define (defined-by-sheet? class sheet)
   "Return #t when SHEET selects on CLASS.
 
-Olive escapes the characters its utility names may contain, so a class is
-looked for as a selector of its own: `.bg-stone-100/75' is written
-`.bg-stone-100\\/75', and looking for the escaped spelling is also what keeps
-a class from being found inside a longer one -- `.hover:bg-stone-100/75'
-holds `hover:' between its dot and the rest."
-  (string-contains sheet
-                   (string-append "."
-                                  (list->string (append-map (lambda (char)
-                                                              (if (or (char-alphabetic?
-                                                                       char)
-                                                                    (char-numeric?
-                                                                     char)
-                                                                    (char=?
-                                                                     char
-                                                                     #\-))
-                                                                (list char)
-                                                                (list #\\
-                                                                      char)))
-                                                            (string->list
-                                                             class))))))
+The question is shared with the prune, which asks it of the same sheets when it
+reports the names no stylesheet paints: `defines-class?' is the one reading of
+it, so a class the test accepts is a class the build accepts."
+  (defines-class? sheet (escape-name class)))
 
 ;; hygguile's icon component names a Phosphor glyph, and Phosphor's own
 ;; stylesheet is fetched from a CDN rather than shipped here.
@@ -246,5 +247,33 @@ holds `hover:' between its dot and the rest."
                              (string-contains html "&amp;&amp;"))
           #:name "and is not escaped into nonsense")))))
 
+;;; The other promise the shell makes: every class a page names is painted by a
+;;; sheet that page reads.  A name no sheet defines is a no-op, so the pane it
+;;; was put on is not frosted, the link keeps the browser's blue, the footer
+;;; loses its gutter -- a page that still returns 200 and still looks wrong.
+;;;
+;;; It is read here because an error page is the whole shell a test can render
+;;; without a server, and the shell is where the prune's own classes live: the
+;;; stylesheet a page is served is the pruned one (see `wikimusic olive-css'),
+;;; so a class the scan missed is a rule the page does not have.
+(define vocabulary-suite
+  (suite "The classes an error page asks for"
+    (test "every class it names is painted by a sheet it reads"
+      (for-each (lambda (status)
+                  (let* ((html (rendered status))
+                         (sheet (sheets-for html)))
+                    (for-each (lambda (class)
+                                ;; `ph-phosphor' is the glyph set's own name for
+                                ;; a glyph, and Phosphor's stylesheet is a file
+                                ;; this project serves rather than one of the
+                                ;; two a page links.
+                                (unless (icon-class? class)
+                                  (assert-true (defined-by-sheet? class sheet)
+                                    #:name (format #f
+                                                   "a ~a page reads ~a"
+                                                   status class))))
+                              (classes-in html))))
+                error-statuses))))
+
 (define (spec)
-  (veritas-run wording-suite rendering-suite))
+  (veritas-run wording-suite rendering-suite vocabulary-suite))

@@ -38,7 +38,7 @@
 
 (define rest (lset-difference string=? (undefined-classes) steps))
 
-(format #t "olive-css: ~a name(s) no stylesheet defines (hooks, icons, Org markup)~%"
+(format #t "olive-css: ~a name(s) no stylesheet defines (hooks, icons, Org markup, and the classes the framework's own inline sheet paints)~%"
         (length rest))
 
 ;; A class that asks for a step the framework does not generate paints nothing,

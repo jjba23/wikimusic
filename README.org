@@ -261,23 +261,37 @@ generated:
 
 #+begin_src shell
 $ maak olive-css
-olive-css: 337 classes, 3803212 -> 12924 bytes in pub/css/wikimusic.olive.min.css
-olive-css: 9 name(s) no stylesheet defines (hooks, icons, Org markup)
+olive-css: 4374 classes, 3803212 -> 23456 bytes in pub/css/wikimusic.olive.min.css
+olive-css: 37 name(s) no stylesheet defines (hooks, icons, Org markup, and the classes the framework's own inline sheet paints)
 #+end_src
 
 That one task fetches the stylesheet the pinned Olive CSS release (=2.3.0=, the
-version ~manifest.scm~ builds) ships for this project, reads every class the two
-directories a page is rendered from name (=app= and =lib=, the views and the code
-that feeds them) -- the quoted lists handed to =mk-class=, and the SXML
-attributes beside them -- and keeps only the rules those classes reach.  Thirteen
-kilobytes is what a page waits for instead of four megabytes.
+version ~manifest.scm~ builds) ships for this project, reads every class the
+sources a page is rendered from name, and keeps only the rules those classes
+reach.  Twenty-three kilobytes is what a page waits for instead of four
+megabytes.
+
+What the scan reads is three kinds of file, and one shape:
+
+- the views and the code that feeds them (~app= and =lib=), and the scripts under
+  =pub/js=, which name the classes they toggle on a page that is already drawn;
+- the sources of the framework the markup is built with (~hygguile~, ~kracht~
+  and ~orgwebalchemy~, found through Guile's own load path rather than by a path
+  written down here), because a component names classes of its own -- =sr-only=,
+  =animate-spin=, the hover ink of a button -- that no view names again;
+- the quoted lists those sources write, whichever helper they are handed to:
+  =(mk-class '(...))= here, =#:extra-classes '(...)= to a component,
+  =(ambient-wash `(,@wash w-196))= to a helper of this project's.  The list is
+  read, not pattern-matched, so a class list nested in the row it belongs to is
+  read as well.
 
 There is nothing else to do: no configuration, no second step.  Run it again when
 a view gains a class.  The second line counts the names no stylesheet defines,
 which are the hooks a script reads, the Phosphor icons whose sheet is served from
-elsewhere, and the classes hygguile's components bring.  A class that asks for an
-opacity step Olive CSS does not generate is not counted there: it paints nothing
-where a tint was meant, so the build names it and fails until it is corrected.
+elsewhere, and the classes hygguile's own inline sheet paints.  A class that asks
+for an opacity step Olive CSS does not generate is not counted there: it paints
+nothing where a tint was meant, so the build names it and fails until it is
+corrected.
 
 * The REST API
 :PROPERTIES:
