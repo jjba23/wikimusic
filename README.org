@@ -247,6 +247,7 @@ will reach for most:
 | =maak vendor-assets=            | Refresh the typefaces, the glyphs and the project's picture in ~pub/=    |
 | =maak alphatab=                 | Refresh the vendored Guitar Pro renderer, music font and SoundFont       |
 | =maak olive-css=                | Fetch the Olive CSS release stylesheet and prune it to the classes the views use |
+| =maak js=                       | Compile the interface's TypeScript into the scripts a page carries       |
 
 ** The stylesheet the pages read
 :PROPERTIES:
@@ -292,6 +293,50 @@ elsewhere, and the classes hygguile's own inline sheet paints.  A class that ask
 for an opacity step Olive CSS does not generate is not counted there: it paints
 nothing where a tint was meant, so the build names it and fails until it is
 corrected.
+
+** The scripts a page carries
+:PROPERTIES:
+:CUSTOM_ID: the-scripts-a-page-carries
+:END:
+
+The interface's behaviour is written in TypeScript, in =src/js/=, and compiled
+into =pub/js/=:
+
+#+begin_src shell
+$ maak js
+js: 11 script(s), 83929 bytes in pub/js
+#+end_src
+
+One file per script, same names in and out: =src/js/metronome.ts= is compiled to
+=pub/js/metronome.js=.  A page carries the compiled file -- the shell inlines it
+(=build-asset-library= reads it when the document is built) -- so the compiled
+script is what a browser runs and what a reader's page holds, and it is checked
+in for the same reason the pruned stylesheet is: a checkout has to serve a page
+without a compiler.
+
+The scripts are *global scripts* and not modules.  There is no =import= and no
+=export=, and every name a page can reach -- =wikimusicMetronome=,
+=WmSelect=, =wikimusicChordPlay= -- is one the markup names, so a
+=tsconfig.json= in the project root compiles them with =module: none=, and
+nothing a compiler would wrap around a module (an =export {}=, a ="use strict"=
+prologue) reaches a page that did not have it before.
+
+The compiler checks all of it: =strict=, so a value that may be missing is
+handled or refused rather than read, and =noEmitOnError=, so a type error is a
+build that writes nothing rather than a page that runs the version before the
+one just written.  What the compiler does *not* check is whether the file it
+would write is the file that is checked in, so the suite compiles the sources
+into a directory of its own and compares the two, byte for byte
+(~test/veritas/unit/js-spec.scm~).  A script edited and never compiled fails
+there, and names itself.
+
+The output is the compiler's: it is indented and spaced to the compiler's taste
+rather than to the sources', and the comments survive, which is what keeps the
+contract with the views -- the identifiers, the class names, the data attributes
+-- beside the code that reads it.  What a person edits is the source.
+
+=maak dev= compiles before it starts the server, and watches =ts= as well as
+=scm= and =css=, so a save is the page you get next.
 
 * The REST API
 :PROPERTIES:
