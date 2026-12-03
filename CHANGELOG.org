@@ -23,15 +23,8 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
-** Changed
-
-- The stylesheet a page reads is generated rather than downloaded.  `maak
-  olive-css' now fetches the stylesheet the pinned Olive CSS release (2.3.0)
-  ships for WikiMusic and prunes it to the classes the views name, so
-  `pub/css/wikimusic.olive.min.css' is 16 KB instead of 1.3 MB, and the file is
-  read from a release tag rather than from a branch.  The task reports the
-  classes no stylesheet defines: six of them ask for an opacity step Olive CSS
-  does not generate and paint nothing today.
+Nothing has landed since =v1.21.7=.  A change waits here under /Added/, /Changed/
+or /Fixed/, and the heading takes its version and its day when the release is cut.
 
 * v1.21.7 (2026-12-02)
 

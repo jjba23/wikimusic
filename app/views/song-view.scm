@@ -489,7 +489,7 @@
                                                        "wm-reading-options-summary"))
                                                    ,(icon #:type
                                                           'sliders-horizontal
-                                                          #:icon-css '(text-base))
+                                                          #:icon-css '(text-md))
                                                    ,(G_ "reading options"))
                                           (div (@ (class "wm-song-setting"))
                                                ;; The size the ascii contents

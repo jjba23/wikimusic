@@ -261,21 +261,23 @@ generated:
 
 #+begin_src shell
 $ maak olive-css
-olive-css: 467 classes, 3803212 -> 16073 bytes in pub/css/wikimusic.olive.min.css
+olive-css: 337 classes, 3803212 -> 12924 bytes in pub/css/wikimusic.olive.min.css
+olive-css: 9 name(s) no stylesheet defines (hooks, icons, Org markup)
 #+end_src
 
 That one task fetches the stylesheet the pinned Olive CSS release (=2.3.0=, the
-version ~manifest.scm~ builds) ships for this project, reads every class the
-views name -- the quoted lists handed to =mk-class=, and the SXML attributes
-beside them -- and keeps only the rules those classes reach.  Sixteen kilobytes
-is what a page waits for instead of four megabytes.
+version ~manifest.scm~ builds) ships for this project, reads every class the two
+directories a page is rendered from name (=app= and =lib=, the views and the code
+that feeds them) -- the quoted lists handed to =mk-class=, and the SXML
+attributes beside them -- and keeps only the rules those classes reach.  Thirteen
+kilobytes is what a page waits for instead of four megabytes.
 
 There is nothing else to do: no configuration, no second step.  Run it again when
-a view gains a class, and read the two lines that follow the prune.  The first
-names the classes that ask for an opacity step Olive CSS does not generate -- a
-class that paints nothing, where the view meant a tint; the second names the
-hooks, the icons served from elsewhere and the Org markup, which no sheet of this
-project defines on purpose.
+a view gains a class.  The second line counts the names no stylesheet defines,
+which are the hooks a script reads, the Phosphor icons whose sheet is served from
+elsewhere, and the classes hygguile's components bring.  A class that asks for an
+opacity step Olive CSS does not generate is not counted there: it paints nothing
+where a tint was meant, so the build names it and fails until it is corrected.
 
 * The REST API
 :PROPERTIES:

@@ -14,8 +14,9 @@
 ;;; The scan, the file it reads and the file it writes are `(wikimusic
 ;;; olive-css)', which the test suite reads too, so there is one place for them.
 ;;; The report that follows the prune is the half worth acting on: a name that
-;;; asks for an opacity step the framework does not generate paints nothing,
-;;; while the other names no sheet defines are hooks, icons and Org markup.
+;;; asks for an opacity step the framework does not generate paints nothing, so
+;;; it fails the build and names the class; the other names no sheet defines are
+;;; hooks, icons and Org markup, and are counted rather than listed.
 ;;;
 ;;;
 ;;; Code:
@@ -33,15 +34,21 @@
         (assoc-ref result 'output-bytes)
         (assoc-ref result 'destination))
 
-(let* ((steps (unsupported-steps))
-       (rest (lset-difference string=? (undefined-classes) steps)))
-  (unless (null? steps)
-    (format #t
-            "olive-css: ~a class(es) ask for an opacity step no stylesheet has: ~a~%"
-            (length steps)
-            (string-join (sort steps string<?) " ")))
-  (unless (null? rest)
-    (format #t
-            "olive-css: ~a other name(s) no stylesheet defines (hooks, icons, Org markup): ~a~%"
-            (length rest)
-            (string-join (sort rest string<?) " "))))
+(define steps (unsupported-steps))
+
+(define rest (lset-difference string=? (undefined-classes) steps))
+
+(format #t "olive-css: ~a name(s) no stylesheet defines (hooks, icons, Org markup)~%"
+        (length rest))
+
+;; A class that asks for a step the framework does not generate paints nothing,
+;; and the page it is on is silently missing a tint rather than broken.  The
+;; stylesheet is written, and the build says which class to change.
+(unless (null? steps)
+  (format (current-error-port)
+          "olive-css: ~a class(es) ask for an opacity step no stylesheet has: ~a~%"
+          (length steps)
+          (string-join (sort steps string<?) " "))
+  (format (current-error-port)
+          "olive-css: the steps are 1, 5, 10, 25, 50, 75, 90 and 95~%")
+  (exit 1))

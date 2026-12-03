@@ -291,7 +291,7 @@ section holds that a reader should not have to open it to find out."
                                         hover:text-persia-pink-500
                                         dark:hover:text-persia-pink-300))))
             (span (@ (aria-hidden "true")
-                     (class ,(mk-class '(wm-disclosure-mark text-base))))
+                     (class ,(mk-class '(wm-disclosure-mark text-md))))
                   ,(icon #:type 'caret-down))
             ,(if note
                (tooltip (G_ wording) #:text (G_ note))
@@ -763,7 +763,7 @@ more than one tab has no ambiguity about which it is addressing."
                                                           dark:hover:text-persia-pink-300))))
                               (span (@ (aria-hidden "true")
                                        (class ,(mk-class '(wm-disclosure-mark
-                                                           text-base))))
+                                                           text-md))))
                                     ,(icon #:type 'caret-down))
                               ,v-name)
 

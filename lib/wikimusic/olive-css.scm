@@ -13,9 +13,10 @@
 ;;;
 ;;; The views hand their classes to `mk-class' as quoted symbol lists, so the
 ;;; scan reads sources rather than rendered pages: the `scheme' mode follows
-;;; every `(mk-class '(...))' argument, and the SXML attributes beside it.  The
-;;; tests, the documentation and the reports are skipped, because a class they
-;;; mention is not a class a page renders.
+;;; every `(mk-class '(...))' argument, and the SXML attributes beside it.  It
+;;; reads `app' and `lib', the two directories a page is rendered from, rather
+;;; than the whole checkout: the built manual, the vendored node modules and a
+;;; saved page under `.freebuff' all name classes no page asks for.
 ;;;
 ;;; One place knows the file fetched, the file written and the scan between
 ;;; them, so the build script and its test cannot drift: the script calls
@@ -36,7 +37,7 @@
   #:export (shipped-stylesheet
             stylesheet
             stylesheet-file
-            scan-settings
+            scan-directories
             scanned-classes
             defines-class?
             undefined-classes
@@ -57,17 +58,21 @@
 (define stylesheet-file
   "pub/css/wikimusic.olive.min.css")
 
-(define (scan-settings thunk)
-  "Run THUNK with the scan this project prunes with."
-  (parameterize ((artifact-path ".")
-                 (scan-mode 'scheme)
-                 (skipped-directories '(".git" "doc" "reports" "test")))
-    (thunk)))
+;;; The directories a page is rendered from: the views that write it and the code
+;;; that feeds them.
+(define scan-directories
+  '("app" "lib"))
 
 (define (scanned-classes)
-  "The classes this project's sources name, escaped the way CSS spells them."
-  (scan-settings (lambda ()
-                   (scan-used-classes "."))))
+  "The classes this project's sources name, escaped the way CSS spells them.
+
+The two directories are read one at a time, because the pruner takes one
+directory per call and the answer is their union: a class in either is a class
+a page can render."
+  (delete-duplicates (append-map (lambda (directory)
+                                   (parameterize ((scan-mode 'scheme))
+                                     (scan-used-classes directory)))
+                                 scan-directories)))
 
 (define (defines-class? sheet class)
   "True when SHEET selects on CLASS, in a rule or in a state of one.
@@ -150,8 +155,15 @@ rule the prune dropped."
 
 Returns what `tree-shake' reports: the files it read and wrote and the number of
 classes it kept.  The stylesheet it reads is `shipped-stylesheet', so a build
-fetches the release first."
-  (scan-settings (lambda ()
-                   (parameterize ((base-stylesheet-path shipped-stylesheet)
-                                  (output-css-target stylesheet-file))
-                     (tree-shake)))))
+fetches the release first.
+
+The scan has already run, so the prune is a `manifest' one: the classes arrive
+as the names a rule carries, and `preserved-classes' takes them the way the
+markup writes them -- `bg-x-500/50', not `bg-x-500\\/50' -- so they are
+unescaped on the way in and escaped again by the pruner."
+  (parameterize ((scan-mode 'manifest)
+                 (preserved-classes (map unescape-class-name
+                                         (scanned-classes)))
+                 (base-stylesheet-path shipped-stylesheet)
+                 (output-css-target stylesheet-file))
+    (tree-shake)))

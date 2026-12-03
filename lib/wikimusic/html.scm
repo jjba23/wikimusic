@@ -1618,7 +1618,7 @@ unchanged.  Everything else a page is built from is text."
                 (details (@ (class "wm-info"))
                          (summary (@ (class "wm-info-summary"))
                                   ,(icon #:type 'info
-                                         #:icon-css '(text-base))
+                                         #:icon-css '(text-md))
                                   ,(G_ "page information"))
                 (dl ,(dt (G_ "views")
                          #:dt-classes '(pt-3 sm:pt-4 pb-1))
@@ -1671,7 +1671,7 @@ unchanged.  Everything else a page is built from is text."
       (details (@ (class "wm-comments"))
                (summary (@ (class "wm-info-summary"))
                         ,(icon #:type 'chat-circle
-                               #:icon-css '(text-base))
+                               #:icon-css '(text-md))
                         ,(format #f "~a ~a"
                                  (length comments)
                                  (G_ "comments")))
@@ -1890,14 +1890,14 @@ throw the results away."
                                                            transition-colors
                                                            duration-150)
                                                          (if current?
-                                                           '(bg-persia-pink-500/15
-                                                             dark:bg-persia-pink-500/20
+                                                           '(bg-persia-pink-500/25
+                                                             dark:bg-persia-pink-500/25
                                                              text-persia-pink-700
                                                              dark:text-persia-pink-300)
                                                            '(text-onyx-300/50
                                                              dark:text-stone-300/50
-                                                             hover:bg-stone-300/40
-                                                             dark:hover:bg-onyx-500/40
+                                                             hover:bg-stone-300/50
+                                                             dark:hover:bg-onyx-500/50
                                                              hover:text-persia-pink-500
                                                              dark:hover:text-persia-pink-300))))))
                             ;; One weight, because the vendored Phosphor sheet
@@ -1905,7 +1905,7 @@ throw the results away."
                             ;; drew an empty box for whichever size was
                             ;; current.  The colour says which one is.
                             ,(icon #:type glyph
-                                   #:icon-css '(text-base))))))
+                                   #:icon-css '(text-md))))))
                   (list (list "small"
                               'dots-nine
                               (G_ "Small tiles"))
@@ -2143,10 +2143,10 @@ builds carries them, so resizing the text does not reset them."
                                       duration-150)
                                     (if step
                                       '(cursor-pointer
-                                        text-onyx-300/70
-                                        dark:text-stone-300/70
-                                        hover:bg-stone-300/40
-                                        dark:hover:bg-onyx-500/40
+                                        text-onyx-300/75
+                                        dark:text-stone-300/75
+                                        hover:bg-stone-300/50
+                                        dark:hover:bg-onyx-500/50
                                         hover:text-persia-pink-500
                                         dark:hover:text-persia-pink-300
                                         active:scale-95)
@@ -2154,7 +2154,7 @@ builds carries them, so resizing the text does not reset them."
                                         text-onyx-300/25
                                         dark:text-stone-300/25))))))
                       ,(icon #:type glyph
-                             #:icon-css '(text-base))))))
+                             #:icon-css '(text-md))))))
     `((div (@ (role "group")
               (aria-label ,(G_ "ascii size"))
               (class "wm-size-control"))
