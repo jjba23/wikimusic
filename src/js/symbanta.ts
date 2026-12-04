@@ -60,11 +60,20 @@ type EventPayload = {
     });
   };
 
-  // Get or create a session ID limited to current tab lifecycle
-  let sessionId = sessionStorage.getItem("symbanta_session_id");
-  if (!sessionId) {
-    sessionId = generateUUID();
-    sessionStorage.setItem("symbanta_session_id", sessionId);
+  // Get or create a session ID limited to current tab lifecycle.  A browser
+  // that refuses storage -- cookies blocked, a partitioned frame -- throws on
+  // the read, and the id it throws for is this page's own rather than the
+  // script's last line: the first event is worth more than the id naming it.
+  let sessionId = generateUUID();
+  try {
+    const storedSessionId = sessionStorage.getItem("symbanta_session_id");
+    if (storedSessionId) {
+      sessionId = storedSessionId;
+    } else {
+      sessionStorage.setItem("symbanta_session_id", sessionId);
+    }
+  } catch {
+    // The id this page made is the one it reports with.
   }
 
   /// Constructs the payload object
