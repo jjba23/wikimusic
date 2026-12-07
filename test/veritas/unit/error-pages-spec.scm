@@ -33,6 +33,10 @@
                 #:select (page-stylesheets))
   #:use-module ((wikimusic olive-css)
                 #:select (defines-class?))
+  #:use-module (wikimusic log)
+  #:use-module (web request)
+  #:use-module (web uri)
+  #:use-module (ice-9 threads)
   #:use-module (app views error)
   #:export (spec))
 
@@ -97,6 +101,13 @@ it, so a class the test accepts is a class the build accepts."
 ;; stylesheet is fetched from a CDN rather than shipped here.
 (define (icon-class? class)
   (string-prefix? "ph" class))
+
+;; The framework publishes its design tokens as a `<style>' element, and names
+;; that element so a document can be searched for the block.  Nothing selects on
+;; the name and no view can drop it -- it is the framework's own markup, not a
+;; class a page is painted with.
+(define (token-block-class? class)
+  (string=? class "hg-tokens"))
 
 (define wording-suite
   (suite "What an error page says"
@@ -267,7 +278,8 @@ it, so a class the test accepts is a class the build accepts."
                                 ;; a glyph, and Phosphor's stylesheet is a file
                                 ;; this project serves rather than one of the
                                 ;; two a page links.
-                                (unless (icon-class? class)
+                                (unless (or (icon-class? class)
+                                          (token-block-class? class))
                                   (assert-true (defined-by-sheet? class sheet)
                                     #:name (format #f
                                                    "a ~a page reads ~a"
@@ -302,6 +314,35 @@ it, so a class the test accepts is a class the build accepts."
                     #:got ((get-syspage-handler status))))
                 error-statuses))))
 
+;;; A refusal is worth a word a reader can quote.  The request the site was
+;;; serving has an id -- the one its access line and every line it wrote carry
+;;; (see `(wikimusic log)') -- and the page says it, so a report names a request
+;;; the log can be read for.  A page rendered where no request is being served
+;;; says nothing, rather than inventing an id.
+(define correlation-suite
+  (suite "The id a refusal is logged under"
+    (test "an error page names the request it answered"
+      (let* ((name (serve-request! (build-request (build-uri 'http
+                                                             #:host "localhost"
+                                                             #:path "/songs/42")
+                                                  #:method 'GET)
+                                   #f))
+             (html (rendered 500)))
+        (assert-true (and (string? name) (not (string-null? name)) #t)
+          #:name "the request was named")
+        (assert-true (and (string-contains html name) #t)
+          #:name "and the page carries the name")))
+
+    (test "a page rendered outside a request names none"
+      ;; A thread of its own, because what a thread is serving is what it
+      ;; noted, and this one has noted nothing.
+      (assert-true (not (string-contains
+                         (join-thread
+                          (call-with-new-thread (lambda ()
+                                                  (rendered 500))))
+                         "request id"))
+        #:name "no id is invented for a page that has none"))))
+
 (define (spec)
   (veritas-run wording-suite rendering-suite vocabulary-suite
-    registration-suite))
+    registration-suite correlation-suite))

@@ -13,6 +13,7 @@
   #:use-module ((artanis utils)
                 #:select (sxml->xml-string))
   #:use-module (wikimusic config)
+  #:use-module (wikimusic log)
   #:export (error-page error-page-html
                        install-error-pages!
                        error-headline
@@ -253,6 +254,24 @@ invited to sign in again."
                                                                 leading-6
                                                                 max-w-96))))
                                          ,(G_ (error-detail status)))
+                                      ,@(let ((id (current-request-id)))
+                                          (if id
+                                            ;; The id the request was served
+                                            ;; under is on the page, so a reader
+                                            ;; who meets a 500 can quote it in a
+                                            ;; report without reading a log first.
+                                            ;; It is the same id the access line
+                                            ;; and every line the request wrote
+                                            ;; carry (see `(wikimusic log)').
+                                            (list `(p (@ (class ,(mk-class
+                                                                  '(font-mono
+                                                                    text-onyx-300
+                                                                    dark:text-stone-300
+                                                                    text-sm))))
+                                                      ,(format #f "~a ~a"
+                                                               (G_ "request id")
+                                                               id)))
+                                            '()))
                                       ,(error-links G_)))))))
 
 (define (error-page-html status)

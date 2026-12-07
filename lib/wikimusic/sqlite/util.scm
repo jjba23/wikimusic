@@ -33,6 +33,7 @@
   #:use-module (kracht prelude)
   #:use-module (kracht sql)
   #:use-module (artanis db)
+  #:use-module (wikimusic log)
   #:export (sql-query->dbi-sql order-by-clauses
                                sql-order-by-sql
                                attrs->row
@@ -47,20 +48,22 @@
 ;;;
 ;;; kracht used to carry a logger and no longer does, so the statements are
 ;;; logged by the one module that runs them.  Set WIKIMUSIC_SQL_LOG to any
-;;; value to see every statement wikimusic executes; leave it unset and the
-;;; runner stays quiet.
+;;; value to have every statement wikimusic executes written as a DEBUG line;
+;;; leave it unset and the runner stays quiet.  The line goes through
+;;; `(wikimusic log)', so it lands wherever the deployment's other lines do and
+;;; carries the id of the request that ran the statement.
 
 (define (sql-log?)
   "Return #t when WIKIMUSIC_SQL_LOG asks for the executed statements to be
-printed to the current error port."
+logged."
   (let ((value (getenv "WIKIMUSIC_SQL_LOG")))
     (and value
       (not (string-null? value)))))
 
 (define (log-sql name query)
-  "Print QUERY, labelled NAME, when SQL logging is enabled."
+  "Log QUERY, labelled NAME, as a debug line when SQL logging is enabled."
   (when (sql-log?)
-    (format (current-error-port) "[wikimusic sql] ~a~%~t~a~%" name query)))
+    (log-debug! "~a: ~a" name query)))
 
 (define (require-sql-query who q)
   "Return Q unchanged when it is a <sql-query> or a statement string, and
