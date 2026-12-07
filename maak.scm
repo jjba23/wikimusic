@@ -460,7 +460,7 @@ why a deployment that has data runs `maak migrate' instead."
 ;;; the release shipped, and the pruner that reads this project's classes is the
 ;;; same release's.
 (define olive-css-version
-  "2.3.0")
+  "2.3.1")
 
 (define (olive-css-stylesheet)
   "The address of the Wikimusic stylesheet Olive CSS THIS RELEASE ships."

@@ -202,8 +202,9 @@ which is the shape of a class and of nothing else."
 
 A stylesheet writes the name after a dot and then ends the selector, carries a
 state or a combinator after it, or lists another selector beside it, so the name
-is looked for at one of those boundaries: `.p-2{' and `.p-2,' are rules, while
-`.p-24' is a longer name that merely starts the same way."
+is looked for at one of those boundaries: the name followed by an opening brace
+and the name followed by a comma are a rule, while `.p-24' is a longer name that
+merely starts the same way."
   (let loop
     ((from 0))
     (let ((at (string-contains sheet (string-append "." class) from)))

@@ -10,6 +10,8 @@
 ;; representation shared with the YAML reader, described in
 ;; @code{(wikimusic-api jso)}.
 
+;;; Code:
+
 (define-module (wikimusic-api json)
   #:declarative? #t
   #:use-module (json)
@@ -45,6 +47,6 @@
 (define (jso->json-file value path)
   "Write the jso @var{value} to @var{path} as JSON, and return @var{path}."
   (call-with-output-file path
-                         (lambda (port)
-                           (display (jso->json-string value) port)))
+    (lambda (port)
+      (display (jso->json-string value) port)))
   path)
