@@ -30,7 +30,7 @@ or /Fixed/, and the heading takes its version and its day when the release is cu
 
 ** Changed
 
-- Runs on the Artanis master branch rather than the 1.3.0 release the pinned channel carries: status pages register with the framework renamed http-status-register!, the pool reads the end of a row stream the way the guile-dbi Guix carries spells it, and the models keep the option form they are written in. The database stays where it has always been, wikimusic.db in the directory the server starts from. Nothing in wikimusic own API, routes, file formats or configuration changed.
+- Runs on the Artanis master branch rather than the 1.3.0 release the pinned channel carries: status pages register with the framework's renamed `http-status-register!`, the pool reads the end of a row stream the way the guile-dbi Guix carries spells it, and the models keep the option form they are written in. The database stays where it has always been, `wikimusic.db` in the directory the server starts from. Nothing in wikimusic's own API, routes, file formats or configuration changed.
 
 * v1.23.1 (2026-12-04)
 
