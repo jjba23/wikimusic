@@ -11,7 +11,8 @@
             i18n-new-template i18n-source-globs i18n-update-template 
             import-production-database import-production-env init-db js
             kill-server migrate olive-css production-server repl server slurp 
-            test vendor-assets version version-check sync-version release)
+            test test-integration
+            vendor-assets version version-check sync-version release)
   #:use-module (maak maak)
   ;; A release finds a version by a pattern rather than by a
   ;; line number.
@@ -175,6 +176,25 @@ Args: update? represents whether we should update a template or create a new one
          "-L" "./lib" "-L" "./test" "-L" "."
          "-c"
          "'(load \"env.scm\")(begin (setlocale LC_ALL \"C.UTF-8\") (use-modules (veritas runner)) (run-tests))'")))
+
+;;; ====== The specs that need an instance ======
+;;;
+;;; The unit specs prove values: a page, a statement, a row shape, a
+;;; stylesheet.  The specs under `test/veritas/integration' prove the site
+;;; served -- the framework's own pool opening a database, the router answering
+;;; a request, the page a reader is handed -- so each one starts an instance:
+;;; the migrations, then `art work' on a port of its own, over a database of
+;;; its own under `/tmp'.  That is a few seconds and a loopback socket, which is
+;;; why it is a task of its own rather than the middle of `test'; `maak release'
+;;; runs both, so no release ships on the unit specs alone.
+(define (test-integration)
+  "Run the specs under test/veritas/integration, each against an instance."
+  (time-machine-manifest-shell
+   (list "guile" "--fresh-auto-compile"
+         "-L" "./lib" "-L" "./test" "-L" "."
+         "-c"
+         "'(load \"env.scm\")(begin (setlocale LC_ALL \"C.UTF-8\") (use-modules (veritas runner)) (run-tests))'")
+   #:env '(("VERITAS_TEST_TYPE" . "integration"))))
 
 (define (build-manual)
   "Render the project's manual, which is the README."
@@ -812,7 +832,9 @@ over general advice, and the narrowest rule here wins over the broadest.
 (define spec-file #f)
 
 ;; What has to pass before the release commit is made, as tasks of this file.
-(define release-gate '("test"))
+;; The unit specs and the integration ones: a release is a promise about the
+;; site a reader is served, not only about the values it is built from.
+(define release-gate '("test" "test-integration"))
 
 ;; #t when the tag workflow publishes the release itself, with the artefacts
 ;; that repository ships; #f when `maak release' opens it on the forge.

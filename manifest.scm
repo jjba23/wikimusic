@@ -445,6 +445,26 @@ projects are installed under share/olive-css/resources/css.")
                        (substitute* "artanis/db.scm"
                          (("[[:space:]]+dbi-params-query") "")
                          (("[[:space:]]+dbi-affected-rows") ""))))
+                   ;; A connection coming back to the pool is reset before it is
+                   ;; handed out again, and guile-dbi 2.1.8 has no reset to call, so
+                   ;; master replaces it: close the handle, open another, and say so on
+                   ;; stderr for every request that used the database.  A closed handle
+                   ;; is also finalized a second time when it is collected, which is
+                   ;; where the `dbi-close: finalized smob' errors came from, and one of
+                   ;; those is fatal when it lands in the wrong thread.  What 1.3.0 did
+                   ;; instead, and what this does, is keep the connection: run `select
+                   ;; null' to clear whatever result set the last caller left unread --
+                   ;; a page that asks for a count and not its rows leaves one -- and
+                   ;; hand the same connection back.  shortcut: session state that is
+                   ;; not an unread result set -- a temporary table, a prepared
+                   ;; statement, an open transaction -- would reach the next caller;
+                   ;; nothing here or in artanis itself leaves any, and a guile-dbi with
+                   ;; `dbi-conn-reset' takes the proper path anyway.
+                   (add-after 'unpack 'reuse-connections-without-reset
+                     (lambda _
+                       (substitute* "artanis/db.scm"
+                         (("\\(cons 1 \"installed guile-dbi has no dbi-conn-reset\"\\)")
+                          "(catch #t (lambda () (dbi-query raw \"select null\") (dbi-get_status raw)) (lambda args (cons 1 (format #f \"~a\" args))))"))))
                    ;; Master keeps a sqlite database under `prv/', the framework's own
                    ;; directory for private files, in the toplevel it is started from.
                    ;; Here that file is not the framework's: `wikimusic.db' is the whole

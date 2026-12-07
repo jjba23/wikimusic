@@ -275,5 +275,33 @@ it, so a class the test accepts is a class the build accepts."
                               (classes-in html))))
                 error-statuses))))
 
+;;; The other half of the promise, and the half a browser sees.  What a reader
+;;; is served for a status is not `error-page-html' but whatever artanis finds
+;;; in its own table for that status, so the registration is the step that puts
+;;; this module's page in front of a reader at all.  A status registered through
+;;; a name the framework no longer answers to, or not registered at all, is a
+;;; response with the right status and an empty body: no case below fails on
+;;; its own, and a browser shows a blank page where the site's own page should
+;;; be.
+(define registration-suite
+  (suite "The handler artanis answers a status with"
+    (test "every status this module writes a page for is registered"
+      (install-error-pages!)
+      (for-each (lambda (status)
+                  (assert-true (and (get-syspage-handler status) #t)
+                    #:name (format #f "a ~a page is registered" status)))
+                error-statuses))
+
+    (test "the registered handler answers the page this module renders"
+      (install-error-pages!)
+      (for-each (lambda (status)
+                  (assert-equal #:name (format #f
+                                               "the ~a handler is the module's page"
+                                               status)
+                    #:expect (rendered status)
+                    #:got ((get-syspage-handler status))))
+                error-statuses))))
+
 (define (spec)
-  (veritas-run wording-suite rendering-suite vocabulary-suite))
+  (veritas-run wording-suite rendering-suite vocabulary-suite
+    registration-suite))
