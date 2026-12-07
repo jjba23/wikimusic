@@ -203,6 +203,15 @@ guix shell -m manifest.scm -- art work
   [[https://www.gnu.org/software/gettext/][gettext]], [[https://watchexec.github.io/][watchexec]], Emacs, and the Guile libraries wikimusic is built on --
   and ~channels.scm~ pins the Guile and Guix revision behind them.
 
+  The Guile libraries of the [[https://codeberg.org/jjba23/guix-jointhefreeworld][jointhefreeworld]] collection -- [[https://codeberg.org/jjba23/hygguile][hygguile]],
+  [[https://codeberg.org/jjba23/kracht][kracht]], [[https://codeberg.org/jjba23/scriba][scriba]], [[https://codeberg.org/jjba23/bewaking][bewaking]],
+  [[https://codeberg.org/jjba23/orgwebalchemy][orgwebalchemy]], [[https://github.com/jjba23/guile-openapi-generator][guile-openapi-generator]],
+  [[https://github.com/jjba23/olive-css][olive-css]], [[https://codeberg.org/jjba23/mutastructura][mutastructura]], [[https://github.com/jjba23/veritas][veritas]] and
+  guile-dokgen -- are not written down in ~manifest.scm~: they are imported
+  from the channel pinned there, so a version bump is a new pin in
+  ~channels.scm~ rather than nine edits to a manifest that had forked the
+  collection.  What the tree is built against moves with that pin.
+
   Artanis is the one package the channel does not decide: wikimusic runs it
   from the tip of upstream's master branch, in ~manifest.scm~, whose definition
   names the commit and the hash it is built from.  A newer master is a bump of
@@ -240,6 +249,7 @@ will reach for most:
 |---------------------------------+-------------------------------------------------------------------------|
 | =maak init-db=                  | Create ~wikimusic.db=, turn on WAL, apply every migration (deletes the database first) |
 | =maak migrate=                  | Apply the migrations a database is missing; safe to run at any time      |
+| =maak migrate-check=            | Report whether the migrations and the database agree, and write nothing  |
 | =maak dev= (=maak hr=)          | Run the site on port 50050 and restart it when a =scm=, =css= or =js= file changes |
 | =maak server=                   | Run the site once, with ~conf/artanis.conf=                              |
 | =maak production-server=        | Run the site with ~conf/production.conf=                                |
@@ -546,6 +556,16 @@ maak migrate
 
 Neither the server nor any other task applies migrations, and nothing reads the [[https://en.wikipedia.org/wiki/SQL][SQL]] files and hands them to ~sqlite3~ itself: ~maak init-db~ and ~maak migrate~ are the two ways in.  A copy of the SQLite file is the other way to arrive at the tables.
 
+A third task asks whether the two still agree, and writes nothing:
+
+#+begin_src sh
+maak migrate-check
+#+end_src
+
+That is mutastructura's ~validate~: it exits non-zero when a migration file changed after it was applied, when a row of the ledger names a file that has gone, or when something never ran.  ~maak migrate~ prints the same plan and applies what is pending.
+
+A ledger written by mutastructura 0.8 holds one such row -- ~mutastructura-init.sql~, the tool's own init script, which 0.9 applies itself and no longer ships -- and it is why ~maak migrate~ runs with ~--out-of-order~.  That row's name sorts above every migration this project adds, so without the flag mutastructura reads each new migration as older than what the database has and holds it back for ever.  The row is forgotten by ~2026-12-07_18:00:00_forget_the_stale_mutastructura_init_ledger_row.sql~, one migration that runs once and leaves the ledger agreeing with the files; after it, ~maak migrate-check~ passes.
+
 One migration rewrites what a row held before wikimusic kept text as typed: those rows carry the HTML entities a page used to be built from, and the migration decodes them, so a database that has been migrated reads the same as one written today.  Running ~maak migrate~ once is the whole of the upgrade.
 
 Upon starting a blank new wikimusic deployment you will have no users in the database, and there is no sign-up route: the first account is made from the shell, and it should hold two permissions -- =wikimusic:modify-permissions=, the super grant, and =wikimusic:user-create=, which is what the routes that make an account ask for.  The second is not covered by the first: a route asks for the permissions it names, and what the super grant overrides is ownership, not that (see [[#accounts-permissions-and-ownership][Accounts, permissions and ownership]]).
@@ -603,7 +623,8 @@ The unit tests live in ~test/veritas/unit~, one file per area, and each is run b
   =domain/~ (what a song, an artist, a genre *is*), =sqlite/~ (how each is
   stored and read), =html.scm= (the shell and every component a page is built
   from), =controller.scm= (=guard-owner=, =may-mutate?=), =auth.scm=,
-  =config.scm=, =seo.scm=, =guitarpro.scm=, =prose.scm=,
+  =config.scm=, =seo.scm=, =guitarpro.scm=, =prose.scm=, =log.scm= (the one
+  place logging is named, and the id every line about a request carries),
   =domain/guitar-chord-guide.scm= and =domain/tuning.scm= (what a string is
   tuned to);
 - ~pub/~ -- everything the browser is served, and nothing else:
@@ -671,6 +692,116 @@ reverse proxy's generated upstream pool keeps idle connections for 60 seconds.
 Artanis must outlive that pool: a shorter timeout closes an idle connection
 with a 408 just as nginx reuses it, and the reader gets the timeout page.  If
 the proxy's =keepalive_timeout= changes, keep this value above it.
+
+** The server's log
+:PROPERTIES:
+:CUSTOM_ID: the-servers-log
+:END:
+
+Artanis writes its own lines through whatever logger the application installs,
+and wikimusic installs [[https://codeberg.org/jjba23/scriba][Scriba]]'s: ~ENTRY~ sets
+=(current-logger (server-logger))= before the server starts, and notes every
+request as it arrives so that the lines written while it is served can name it.
+The access line of a response, a warning from the rate limiter, a status the
+server raises itself therefore arrive as Scriba records -- one line each, at the
+severity the status deserves, with the request's fields as context.  A 2xx or
+3xx response is ~INFO~, a 4xx is ~WARNING~ and a 5xx is ~ERROR~:
+
+#+begin_example
+[INFO] [2026-12-07 21:41:02 CET] GET /songs -> 200 text/html [method=GET] [path=/songs] [status=200] [mime=text/html] [span-id=9f2c41d0b7e6a538] [request-id=4bf92f3577b34da6a3ce929d0e0e4736] [trace-id=4bf92f3577b34da6a3ce929d0e0e4736]
+[WARNING] [2026-12-07 21:41:02 CET] GET /nope -> 404 text/html [method=GET] [path=/nope] [status=404] [mime=text/html] [span-id=0b1e7a44c9d3f201] [request-id=0b1e7a44c9d3f201] [trace-id=0b1e7a44c9d3f201]
+[ERROR] [2026-12-07 21:41:03 CET] POST /api/v1/songs -> 500 text/html [method=POST] [path=/api/v1/songs] [status=500] [mime=text/html] [span-id=77aa10c4e29b6f38] [request-id=77aa10c4e29b6f38] [trace-id=77aa10c4e29b6f38]
+#+end_example
+
+*** One request, one id
+
+Every request is named, and the name is the same in the access line and in every
+line wikimusic writes while serving it.  It is the ~x-request-id~ header when
+something in front of the deployment set one -- a proxy that names its own
+requests has the last word, because the id it wrote is the one its log and a
+support ticket carry -- and otherwise it is the trace id this process opened for
+the request.  So there is always one word to grep: ~request-id=~ and everything
+that happened to that request, in order.
+
+The id a request was served under is on its error page too, as a line under the
+wording, so a reader who meets a 500 can quote it without reading a log first:
+
+#+begin_example
+[IMG] 500
+something went wrong on our side
+the server failed while building this page.  nothing was written, and
+nothing you did caused it.  trying again in a moment usually works; if it
+keeps failing, the source code is linked below and a report is welcome.
+the front page   songs   artists   genres   source code
+request id 77aa10c4e29b6f38
+#+end_example
+
+*** One request, one trace
+
+The ids above are W3C [[https://www.w3.org/TR/trace-context/][Trace Context]], the same ~traceparent~ header every tracing
+system speaks.  A request that arrives with one keeps its trace: the trace id and
+the caller's span are kept, and this process opens a span of its own below it,
+which is what ~trace-id~, ~parent-id~ and ~span-id~ on the line are.  A request
+that arrives without one opens a root trace of its own, so an untraced deployment
+still has one id per request rather than none.  A ~traceparent~ this process
+cannot read is not an error: the request is served, and named by a trace of its
+own.
+
+A service that calls another hands the trace on with ~(request-traceparent)~ from
+~(wikimusic log)~ -- the header of the request being served, so the callee's
+spans hang under this one rather than starting a trace of their own.
+
+*** The lines wikimusic writes
+
+The framework's lines arrive at the seam on their own; the site's go through
+~log-info!~, ~log-warning!~, ~log-error!~ and the rest of the seven levels in
+~(wikimusic log)~, which is what adds the request to them.  So the site's own
+lines read like the framework's, and one id joins them:
+
+#+begin_example
+[DEBUG] [2026-12-07 21:41:03 CET] songs-list: SELECT "display_name" FROM "songs" LIMIT ? [request-id=4bf92f...] [method=GET] [path=/songs] [trace-id=4bf92f...] [span-id=9f2c41d0b7e6a538]
+#+end_example
+
+Setting ~WIKIMUSIC_SQL_LOG=1= writes every statement the site runs as such a
+~DEBUG~ line, with the id of the request that ran it.  Leave it unset and the
+statements are not logged at all: the log of a busy instance is a place to
+answer questions, not a transcript of the database.
+
+*** Where the lines go
+
+The adapter follows Scriba's own seam rather than a logger of its own, so the
+~SCRIBA_*~ variables the process was started with decide how and where its lines
+go:
+
+| ~SCRIBA_LOGGER~    | ~console~ (the default), ~color-console~, ~json~, ~file~ (which needs ~SCRIBA_FILE_PATH~) or ~syslog~.                     |
+| ~SCRIBA_LOG_LEVEL~ | ~info~ (the default). A deployment at ~warning~ keeps the 4xx and 5xx access lines of a busy server and writes no 2xx one. |
+| ~SCRIBA_OUT_PORT~  | ~stdout~ (the default) or ~stderr~: name the one your service manager reads.                                               |
+
+So a deployment that ships its lines somewhere else says so where it starts the
+server -- in the Shepherd service above, that is a line of
+~#:environment-variables~:
+
+#+begin_src sh
+SCRIBA_LOGGER=json SCRIBA_LOG_LEVEL=warning SCRIBA_OUT_PORT=stderr maak production-server
+#+end_src
+
+Scriba's own manual documents the rest of the variables, the layouts and the
+backends; wikimusic names none of them in its code, which is what lets the
+environment choose.  A logger set with ~set-current-logger!~ -- by a ~SIGHUP~
+handler that moves a running deployment to another level, say -- is the one the
+next line uses, because the seam is read per line rather than captured once.
+
+Not every line artanis writes takes that road: the ~[Client]~ note it prints for
+a request, and the ~[EXCEPTION]~, ~[WARN]~ and ~[REASON]~ blocks of its
+exception handler, go straight to its ports.  They are the framework saying it is
+about to do something drastic, and they keep the framework's own shape; the 500
+they end in reaches the log through the adapter, with the request's id, which is
+what joins the two.
+
+The address in an access line is the socket's peer.  If you put a proxy in front
+and turn on ~server.nginx~, every line names the proxy instead; Scriba's
+integration guide says how to point the adapter's ~#:client~ at the header that
+proxy sets, or leave ~server.nginx~ off.
 
 --------
 
