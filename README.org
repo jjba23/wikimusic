@@ -202,6 +202,18 @@ guix shell -m manifest.scm -- art work
   every package and tool the project uses -- Guile, Artanis, SQLite, GNU Make,
   [[https://www.gnu.org/software/gettext/][gettext]], [[https://watchexec.github.io/][watchexec]], Emacs, and the Guile libraries wikimusic is built on --
   and ~channels.scm~ pins the Guile and Guix revision behind them.
+
+  Artanis is the one package the channel does not decide: wikimusic runs it
+  from the tip of upstream's master branch, in ~manifest.scm~, whose definition
+  names the commit and the hash it is built from.  A newer master is a bump of
+  that pin and nothing else.  The database stays where it has always been,
+  ~wikimusic.db~ in the directory the server starts from, rather than in the
+  ~prv/~ directory master keeps the framework's own sqlite files in.  One
+  consequence is worth knowing before reading the logs: a connection going back
+  to the pool cannot be reset through guile-dbi 2.1.8, which has no
+  ~dbi-conn-reset~, so Artanis replaces it and says so on stderr for every
+  request that used the database.
+
 - *Not on Guix?*  You can still run wikimusic: read ~manifest.scm~ as the list
   of exactly what you need, and install those packages with your own package
   manager.  The manifest is the honest answer to "what does this need", and it

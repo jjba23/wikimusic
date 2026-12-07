@@ -9,7 +9,7 @@
   #:use-module (ice-9 format)
   #:use-module (ice-9 i18n)
   #:use-module ((artanis artanis)
-                #:select (http-status))
+                #:select (http-status-register!))
   #:use-module ((artanis utils)
                 #:select (sxml->xml-string))
   #:use-module (wikimusic config)
@@ -274,6 +274,6 @@ its own plain page, so registering here is what replaces that page.  The
 call belongs in ENTRY, in the section artanis reserves for work that has to
 happen before the server serves a request."
   (for-each (lambda (status)
-              (http-status status
-                           (lambda ()
-                             (error-page-html status)))) error-statuses))
+              (http-status-register! status
+                                     (lambda ()
+                                       (error-page-html status)))) error-statuses))
