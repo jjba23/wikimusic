@@ -26,6 +26,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 Nothing has landed since =v1.23.0=.  A change waits here under /Added/, /Changed/
 or /Fixed/, and the heading takes its version and its day when the release is cut.
 
+* v1.24.0 (2026-12-07)
+
+** Changed
+
+- Runs on the Artanis master branch rather than the 1.3.0 release the pinned channel carries: status pages register with the framework renamed http-status-register!, the pool reads the end of a row stream the way the guile-dbi Guix carries spells it, and the models keep the option form they are written in. The database stays where it has always been, wikimusic.db in the directory the server starts from. Nothing in wikimusic own API, routes, file formats or configuration changed.
+
 * v1.23.1 (2026-12-04)
 
 ** Changed
