@@ -27,7 +27,13 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 
 ** Changed
 
-- A user administrator can no longer grant a permission it does not hold. POST /users/new and POST /api/v1/users wrote the posted permission list as it came, and the form offered the super grant to every administrator, so an account with only wikimusic:user-create could make a super account and set its password. A session now grants only what it holds (the super grant still grants anything), the form offers only those permissions, and a forged request is answered with the 403 page.
+- A user administrator can no longer grant a permission it does not hold.
+  =POST /users/new= and =POST /api/v1/users= wrote the posted permission list
+  as it came, and the form offered the super grant to every administrator, so
+  an account with only =wikimusic:user-create= could make a super account and
+  set its password.  A session now grants only what it holds (the super grant
+  still grants anything), the form offers only those permissions, and a
+  forged request is answered with the 403 page.
 
 * v1.26.3 (2026-12-11)
 
