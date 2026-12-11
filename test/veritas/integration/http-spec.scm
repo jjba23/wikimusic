@@ -202,6 +202,16 @@
                 "insert into users (identifier, email, password, salt, permissions, username) values ('u-test', 'writer@example.org', '~a', '', '(wikimusic:song-create)', 'writer');"
                 (hash-password "correct horse battery staple"))))
 
+;; An account that may make more accounts, and nothing else.  It is the one
+;; whose reach is most tempting to overstate: the form it is shown once listed
+;; every permission, including the super grant.
+(define (seed-user-administrator! instance)
+  "Write an account holding `wikimusic:user-create' only."
+  (sql! instance
+        (format #f
+                "insert into users (identifier, email, password, salt, permissions, username) values ('u-greeter', 'greeter@example.org', '~a', '', '(wikimusic:user-create)', 'greeter');"
+                (hash-password "correct horse battery staple"))))
+
 (define contributor-suite
   (suite "What a signed-in contributor is answered with"
     (test "the account is ready"
@@ -275,10 +285,111 @@
                                                   "x-bewaking-wikimusic"))))
           #:name "the answer also expires the session cookie")))))
 
+;; The rule that a session may grant only what it holds.  The account here can
+;; make more accounts; it cannot make one stronger than itself.  Before the
+;; check the route read the posted list as it came, so this submission made a
+;; super account, and the invitation mailed to it let the sender set its
+;; password.
+(define user-administration-suite
+  (suite "What a user administrator may grant"
+    (test "an account with only user-create cannot grant the super grant"
+      (let* ((cookie (sign-in! "greeter@example.org"
+                               "correct horse battery staple"))
+             (answer (and cookie
+                       (post-answer-with-headers
+                        (current-instance)
+                        "/users/new"
+                        (format #f "username=evil&email=~a&~a=on"
+                                (uri-encode "evil@example.org")
+                                (uri-encode "wikimusic:modify-permissions"))
+                        #:cookie cookie))))
+        (assert-true (and cookie (string? cookie))
+          #:name "the administrator is signed in")
+        (assert-equal #:name "the grant is refused with the 403 page"
+          #:expect 403
+          #:got (car answer))
+        (assert-equal #:name "and no account is made"
+          #:expect #f
+          #:got (sql-output (current-instance)
+                            "select email from users where email = 'evil@example.org'"))))
+
+    (test "an account creator may make a weaker account"
+      ;; The rule refuses the escalation, not the route: a permission the
+      ;; session holds is still handed on, or no user could be made at all.
+      (let* ((cookie (sign-in! "greeter@example.org"
+                               "correct horse battery staple"))
+             (answer (and cookie
+                       (post-answer-with-headers
+                        (current-instance)
+                        "/users/new"
+                        (format #f "username=helper&email=~a&~a=on"
+                                (uri-encode "helper@example.org")
+                                (uri-encode "wikimusic:user-create"))
+                        #:cookie cookie))))
+        (assert-equal #:name "the account is answered with a redirect"
+          #:expect 302
+          #:got (car answer))
+        (assert-equal #:name "and the account is on file"
+          #:expect "helper@example.org"
+          #:got (sql-output (current-instance)
+                            "select email from users where email = 'helper@example.org'"))
+        (assert-equal #:name "holding only what its maker held"
+          #:expect "0"
+          #:got (sql-output (current-instance)
+                            "select instr(permissions, 'modify-permissions') from users where email = 'helper@example.org'"))))))
+
+;; The API writes an account through its own handler, not the site's form, so
+;; the same rule has to hold there.  The API takes a password in the same
+;; request, which makes the escalation immediate instead of waiting for an
+;; invitation.
+(define user-api-suite
+  (suite "The user API"
+    (test "a user creator cannot grant the super grant"
+      (let* ((cookie (sign-in! "greeter@example.org"
+                               "correct horse battery staple"))
+             (answer (and cookie
+                       (post-json-with-headers
+                        (current-instance)
+                        "/api/v1/users"
+                        "{\"username\":\"evil-api\",\"email\":\"evil-api@example.org\",\"password\":\"correct horse battery staple\",\"permissions\":[\"wikimusic:modify-permissions\"]}"
+                        #:cookie cookie))))
+        (assert-true (and cookie (string? cookie))
+          #:name "the administrator is signed in")
+        (assert-equal #:name "the grant is refused with a 403"
+          #:expect 403
+          #:got (car answer))
+        (assert-equal #:name "and no account is made"
+          #:expect #f
+          #:got (sql-output (current-instance)
+                            "select email from users where email = 'evil-api@example.org'"))))
+
+    (test "a user creator may make a weaker account"
+      (let* ((cookie (sign-in! "greeter@example.org"
+                               "correct horse battery staple"))
+             (answer (and cookie
+                       (post-json-with-headers
+                        (current-instance)
+                        "/api/v1/users"
+                        "{\"username\":\"helper-api\",\"email\":\"helper-api@example.org\",\"permissions\":[\"wikimusic:user-create\"]}"
+                        #:cookie cookie))))
+        (assert-equal #:name "the account is answered with 201"
+          #:expect 201
+          #:got (car answer))
+        (assert-equal #:name "and the account is on file"
+          #:expect "helper-api@example.org"
+          #:got (sql-output (current-instance)
+                            "select email from users where email = 'helper-api@example.org'"))
+        (assert-equal #:name "holding only what its maker held"
+          #:expect "0"
+          #:got (sql-output (current-instance)
+                            "select instr(permissions, 'modify-permissions') from users where email = 'helper-api@example.org'"))))))
+
 (define (spec)
   (call-with-serving-instance
    (lambda (instance)
      (seed-contributor! instance)
+     (seed-user-administrator! instance)
      (parameterize ((current-instance instance))
        (veritas-run pages-suite submissions-suite status-pages-suite
-                    api-suite contributor-suite)))))
+                    api-suite contributor-suite
+                    user-administration-suite user-api-suite)))))

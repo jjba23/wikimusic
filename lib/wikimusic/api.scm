@@ -49,6 +49,7 @@
   #:use-module ((wikimusic auth)
                 #:select (authorized-payload verify-password hash-password
                                              permissions-from-column
+                                             may-grant-permissions?
                                              session-token-validity-seconds
                                              session-cookie-name))
   #:use-module ((wikimusic controller)
@@ -1760,6 +1761,16 @@ here answered every write with a 500."
                       (json-error 400 "invalid-request" "username is required")]
                      [(not (non-empty-string? email))
                       (json-error 400 "invalid-request" "email is required")]
+                     ;; A session may grant only what it holds: the super grant
+                     ;; may give any permission, and everyone else only their
+                     ;; own.  Without this, a `user-create' holder could make a
+                     ;; super account and sign in as it, since the API takes a
+                     ;; password in the same request.
+                     [(not (may-grant-permissions?
+                            #:actor (assoc-ref session 'owner-permissions)
+                            #:granted (user-input-permissions body)))
+                      (json-error 403 "forbidden"
+                                  "The session may not grant a permission it does not hold")]
                      [(get-user-by-email user-repo email)
                       (json-error 409 "conflict"
                                   "An account already uses that email")]

@@ -184,7 +184,7 @@
                  #:label (format #f "~a" p)
                  #:name (format #f "~a" p)))))
 
-(define* (new-user-page G_)
+(define* (new-user-page G_ #:key grantable)
   (let* ((body
           `((div (@ (class ,(mk-class '())))
                  (a (@ (href "/users/manage"))
@@ -211,17 +211,8 @@
                             (div (@ (class ,(mk-class '(my-6))))
                                  ,(sub-h4 (G_ "user permissions"))
                                  (div (@ (class ,(mk-class '(flex flex-col gap-1))))
-                                      ,(map
-                                        make-permission-checkbox
-                                        '(wikimusic:song-create
-                                          wikimusic:song-delete
-                                          wikimusic:artist-create
-                                          wikimusic:artist-delete
-                                          wikimusic:genre-create
-                                          wikimusic:genre-delete
-                                          wikimusic:user-create
-                                          wikimusic:user-delete
-                                          wikimusic:modify-permissions)))
+                                      ,(map make-permission-checkbox
+                                            grantable))
                                  (div ,(submit-button (G_ "create"))))))))))
     (html-template G_
                    #:title "Your account · WikiMusic"
@@ -314,15 +305,7 @@
                                                                      (assoc-ref
                                                                       u
                                                                       "permissions")))))))
-                                                          '(wikimusic:song-create
-                                                            wikimusic:song-delete
-                                                            wikimusic:artist-create
-                                                            wikimusic:artist-delete
-                                                            wikimusic:genre-create
-                                                            wikimusic:genre-delete
-                                                            wikimusic:user-create
-                                                            wikimusic:user-delete
-                                                            wikimusic:modify-permissions)))
+                                                          all-permissions))
                                                (div ,(submit-button (G_ "edit"))))))))))
 
 ;; The page a reset link leads to, and the one a rejected password comes back

@@ -1564,8 +1564,10 @@ installed in api-handlers for this operation."
 (define (create-user request path-arguments)
   "POST /api/v1/users
 
-The caller must hold `wikimusic:user-create`.  A password is optional:
-without one the account has no way in until a password is chosen.
+The caller must hold `wikimusic:user-create`.  A session may grant only
+the permissions it holds; a holder of `wikimusic:modify-permissions`
+may grant any.  A password is optional: without one the account has no
+way in until a password is chosen.
 
 The request body is decoded from application/json.
 

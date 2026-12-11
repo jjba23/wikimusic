@@ -55,6 +55,7 @@
                        instance-database instance-conf instance-port
                        instance-log migrate! start! stop! delete!
                        answer post-answer post-answer-with-headers
+                       post-json-with-headers
                        sql! sql-output
                        wait-until-serving!
                        call-with-database call-with-serving-instance))
@@ -244,6 +245,28 @@ COOKIE is the line a browser would send, for a spec that has signed in."
                                     #:body body
                                     #:headers (append '((content-type
                                                          . (application/x-www-form-urlencoded)))
+                                                     (if cookie
+                                                       `((cookie . ,cookie))
+                                                       '())))))
+             (list (response-code response)
+                   (response-headers response)
+                   (body-as-string body))))
+         (lambda args #f)))
+
+;; A JSON client and a browser's form disagree on the content type, and the
+;; API reads a body only when it is told the body is JSON.  This is the same
+;; request `post-answer-with-headers' makes, with that one header changed.
+(define* (post-json-with-headers instance path body #:key cookie)
+  "Return `(CODE HEADERS BODY)' for the JSON BODY posted to PATH, or #f."
+  (catch #t
+         (lambda ()
+           (let-values (((response body)
+                         (http-post (format #f "http://127.0.0.1:~a~a"
+                                            (instance-port instance)
+                                            path)
+                                    #:body body
+                                    #:headers (append '((content-type
+                                                         . (application/json)))
                                                      (if cookie
                                                        `((cookie . ,cookie))
                                                        '())))))

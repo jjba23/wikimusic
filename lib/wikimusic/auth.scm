@@ -65,7 +65,10 @@
                                 verify-password
                                 password-hash-legacy?
                                 preferred-password-algorithm
-                                permissions-from-column))
+                                permissions-from-column
+                                all-permissions
+                                grantable-permissions
+                                may-grant-permissions?))
 
 ;;; ====== Sessions ======
 
@@ -290,6 +293,61 @@ the empty list when the column is empty or cannot be read."
                  [else '()]))))
          (lambda (key . args)
            '())))
+
+;;; The permissions an account can hold, in the order the user forms offer
+;;; them.  One list keeps the create route, the edit route and the two forms
+;;; from drifting apart, and `grantable-permissions' is what keeps a session
+;;; from handing out more than it holds.
+(define all-permissions
+  '(wikimusic:song-create wikimusic:song-delete
+    wikimusic:artist-create wikimusic:artist-delete
+    wikimusic:genre-create wikimusic:genre-delete
+    wikimusic:user-create wikimusic:user-delete
+    wikimusic:modify-permissions))
+
+;; A permission travels two ways: as the symbol a form posts --
+;; `wikimusic:song-create' -- and as the string the REST API's JSON carries.
+;; Both name the same grant, so both are read as the symbol before any rule
+;; looks at them.
+(define (permission-list permissions)
+  "Return PERMISSIONS as a list of symbols, dropping values that name none."
+  (filter-map (lambda (permission)
+                (cond
+                  [(symbol? permission) permission]
+                  [(string? permission) (string->symbol permission)]
+                  [else #f]))
+              (or permissions '())))
+
+(define (grantable-permissions actor)
+  "Return the permissions a session holding ACTOR may give to an account.
+
+A holder of `wikimusic:modify-permissions', the super grant, may give every
+permission; everyone else may give only the permissions they hold.  The list
+is in the order the forms show it."
+  (let ((held (permission-list actor)))
+    (if (memq 'wikimusic:modify-permissions held)
+      all-permissions
+      (filter (lambda (permission)
+                (memq permission held))
+              all-permissions))))
+
+(define* (may-grant-permissions? #:key actor granted)
+  "Return #t when a session holding ACTOR may give every permission in GRANTED.
+
+The super grant may give anything; every other session may give only what it
+holds.  GRANTED is the list the form or the JSON body asked for, so an empty
+list is always allowed -- an account with no permissions is no escalation.
+Each name may be a symbol or a string."
+  (let ((held (permission-list actor))
+        (asked (permission-list granted)))
+    (if (memq 'wikimusic:modify-permissions held)
+      #t
+      ;; `every' answers with the last permission it matched, not with #t,
+      ;; so the answer is made a boolean here.
+      (and (every (lambda (permission)
+                    (memq permission held))
+                  asked)
+           #t))))
 
 ;;; ====== Passwords ======
 

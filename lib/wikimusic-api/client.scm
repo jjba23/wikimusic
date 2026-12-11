@@ -2591,8 +2591,10 @@ Credentials come from AUTH, which defaults to the client's."
 (define* (create-user client #:key body (auth (api-client-auth client)))
   "POST /api/v1/users
 
-The caller must hold `wikimusic:user-create`.  A password is optional:
-without one the account has no way in until a password is chosen.
+The caller must hold `wikimusic:user-create`.  A session may grant only
+the permissions it holds; a holder of `wikimusic:modify-permissions`
+may grant any.  A password is optional: without one the account has no
+way in until a password is chosen.
 
 The request body is encoded as application/json.
 

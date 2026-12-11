@@ -109,12 +109,13 @@ them, so the conversion happens once here instead of in each of them."
          (let* ((t (decrypt-token #:token (:cookies-value rc
                                                           "x-bewaking-wikimusic")
                                   #:encryption-key encryption-key
-                                  #:signing-key signing-key))
-                (user (session-user rc t))
-                (users (map string-keyed
-                          (get-users (make-sqlite-user-repository rc)))))
+                                  #:signing-key signing-key)))
            (response-emit (:mime rc
-                                 (new-user-page (:i18n rc))))))
+                                 (new-user-page (:i18n rc)
+                                                #:grantable
+                                                (grantable-permissions
+                                                 (assoc-ref t
+                                                            'owner-permissions)))))))
 
        (bewaking-endpoint #:token-name 'x-bewaking-wikimusic
                           #:needed-permissions '(wikimusic:user-create)
@@ -164,15 +165,20 @@ them, so the conversion happens once here instead of in each of them."
                                         (not (equal? #f p)))
                                       (map (lambda (p)
                                              (from-checkbox body p))
-                                           '(wikimusic:song-create
-                                             wikimusic:song-delete
-                                             wikimusic:artist-create
-                                             wikimusic:artist-delete
-                                             wikimusic:genre-create
-                                             wikimusic:genre-delete
-                                             wikimusic:user-create
-                                             wikimusic:user-delete
-                                             wikimusic:modify-permissions))))
+                                           all-permissions)))
+                 ;; A session may hand out only what it holds: the super
+                 ;; grant may give any permission, and everyone else only
+                 ;; their own.  Without this, a `user-create' holder could
+                 ;; make a super account and set its password from the
+                 ;; invitation, which is the whole privilege escalation.
+                 (actor (and existing-token
+                          (assoc-ref existing-token 'owner-permissions)))
+                 (_ (unless (may-grant-permissions? #:actor actor
+                                                    #:granted permissions)
+                      (throw 'artanis-err
+                             403
+                             may-grant-permissions?
+                             "the session may not grant a permission it does not hold")))
                  (new-id (generate-string-uuid))
                  (_ (insert-user
                         (make-sqlite-user-repository rc)
@@ -247,15 +253,7 @@ them, so the conversion happens once here instead of in each of them."
                                         (not (equal? #f p)))
                                       (map (lambda (p)
                                              (from-checkbox body p))
-                                           '(wikimusic:song-create
-                                             wikimusic:song-delete
-                                             wikimusic:artist-create
-                                             wikimusic:artist-delete
-                                             wikimusic:genre-create
-                                             wikimusic:genre-delete
-                                             wikimusic:user-create
-                                             wikimusic:user-delete
-                                             wikimusic:modify-permissions))))
+                                           all-permissions)))
                  (_ (sql-execute! rc
                                   (sql-update 'users
                                               `((username unquote username)

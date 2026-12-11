@@ -264,6 +264,50 @@ shape `generate-token' reads."
         #:expect '()
         #:got (permissions-from-column "\"all\"")))))
 
+;; A session may hand out only what it holds.  The super grant is the one
+;; exception: its holder may give any permission, which is what makes it
+;; super.  The route that makes an account reads this rule before it writes
+;; anything, so a `user-create' holder cannot make itself super.
+(define grants-suite
+  (suite "What a session may grant"
+    (test "an account creator cannot grant the super grant"
+      (assert-false (may-grant-permissions?
+                     #:actor '(wikimusic:user-create)
+                     #:granted '(wikimusic:modify-permissions))
+        #:name "the super grant is refused")
+      (assert-false (may-grant-permissions?
+                     #:actor '(wikimusic:user-create)
+                     #:granted '(wikimusic:user-delete))
+        #:name "and so is any permission the session does not hold")
+      (assert-true (may-grant-permissions?
+                    #:actor '(wikimusic:user-create)
+                    #:granted '("wikimusic:user-create"))
+        #:name "a name written as a JSON string is read too")
+      (assert-false (may-grant-permissions?
+                     #:actor '(wikimusic:user-create)
+                     #:granted '("wikimusic:modify-permissions"))
+        #:name "and the super grant is refused by its string name")
+      (assert-equal #:name "the form offers only what it holds"
+        #:expect '(wikimusic:user-create)
+        #:got (grantable-permissions '(wikimusic:user-create))))
+    (test "the super grant may hand out any permission"
+      (assert-true (may-grant-permissions?
+                    #:actor '(wikimusic:modify-permissions)
+                    #:granted '(wikimusic:song-delete))
+        #:name "including one the session does not list itself")
+      (assert-equal #:name "and the form offers the whole list"
+        #:expect all-permissions
+        #:got (grantable-permissions '(wikimusic:modify-permissions))))
+    (test "an account creator may hand out what it holds"
+      (assert-true (may-grant-permissions?
+                    #:actor '(wikimusic:user-create wikimusic:song-create)
+                    #:granted '(wikimusic:song-create))
+        #:name "a permission in the session is allowed")
+      (assert-true (may-grant-permissions?
+                    #:actor '(wikimusic:user-create)
+                    #:granted '())
+        #:name "an account with no permissions is allowed"))))
+
 (define session-suite
   (suite "Reading a session"
     (test "a token sealed with the project's keys names its owner"
@@ -334,4 +378,4 @@ shape `generate-token' reads."
 
 (define (spec)
   (veritas-run password-suite verification-suite permissions-suite
-    session-suite))
+    grants-suite session-suite))
