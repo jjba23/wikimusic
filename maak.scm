@@ -19,6 +19,9 @@
   ;; line number.
   #:use-module (ice-9 regex)
   #:use-module ((ice-9 rdelim) #:select (read-line))
+  ;; `get-string-all' reads a whole file, and the release notes are read and
+  ;; written as UTF-8 (see `release-read' below).
+  #:use-module (ice-9 textual-ports)
   ;; `scandir' is what the `diagrams' task walks resources/diagrams with.
   #:use-module (ice-9 ftw)
   ;; The i18n helpers are imported under a prefix because two of the tasks
@@ -884,8 +887,25 @@ over general advice, and the narrowest rule here wins over the broadest.
 ;; otherwise be what this ritual called.
 (define release-run (@ (maak maak) run))
 (define release-capture (@ (maak maak) capture))
-(define release-read (@ (maak maak) read-file))
-(define release-write (@ (maak maak) write-file))
+;; The changelog holds text a reader typed, and one line of it is Japanese.
+;; The library's read-file and write-file use the process's port encoding, and
+;; a release can run under the C locale, where that encoding is ASCII: reading
+;; CHANGELOG.org that way turned each UTF-8 byte into a `?', and the write put
+;; the question marks back.  These two open the file as UTF-8 whatever the
+;; locale says, so a release cannot lose a character it did not write.
+(define (release-read file)
+  "Return the whole of FILE as UTF-8 text."
+  (call-with-input-file file
+    (lambda (port)
+      (set-port-encoding! port "UTF-8")
+      (get-string-all port))))
+
+(define (release-write file text)
+  "Write TEXT to FILE as UTF-8."
+  (call-with-output-file file
+    (lambda (port)
+      (set-port-encoding! port "UTF-8")
+      (display text port))))
 (define release-move (@ (maak maak) mv))
 (define release-git (@ (maak maak) git))
 (define release-git-output (@ (maak maak) git-output))
