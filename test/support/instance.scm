@@ -52,7 +52,8 @@
   #:export (<instance> instance? new-instance instance-directory
                        instance-database instance-conf instance-port
                        instance-log migrate! start! stop! delete!
-                       answer post-answer wait-until-serving!
+                       answer post-answer post-answer-with-headers
+                       wait-until-serving!
                        call-with-database call-with-serving-instance))
 
 (define-record-type <instance>
@@ -224,9 +225,12 @@ making the request at all."
 ;; back from one posts the body a browser posts.  The body is the bytes a form
 ;; would send, url-encoded, and the answer is read the same way `answer' reads
 ;; a page: a status that is not 2xx is still an answer.
-(define (post-answer instance path body)
-  "Return `(CODE . BODY)' for BODY posted to PATH, or #f when the instance
-cannot be reached at all."
+(define (post-answer-with-headers instance path body)
+  "Return `(CODE HEADERS BODY)' for BODY posted to PATH, or #f when the
+instance cannot be reached at all.
+
+A redirect's own words are in its headers and not in its body -- it has none
+-- so a spec that proves *where* a submission is sent has to read them."
   (catch #t
          (lambda ()
            (let-values (((response body)
@@ -236,8 +240,16 @@ cannot be reached at all."
                                     #:body body
                                     #:headers '((content-type
                                                  . (application/x-www-form-urlencoded))))))
-             (cons (response-code response) (body-as-string body))))
+             (list (response-code response)
+                   (response-headers response)
+                   (body-as-string body))))
          (lambda args #f)))
+
+(define (post-answer instance path body)
+  "Return `(CODE . BODY)' for BODY posted to PATH, or #f when the instance
+cannot be reached at all."
+  (let ((answer (post-answer-with-headers instance path body)))
+    (and answer (cons (car answer) (caddr answer)))))
 
 (define (wait-until-serving! instance seconds)
   "Wait until INSTANCE serves its front page, and return that answer.

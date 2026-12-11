@@ -138,11 +138,28 @@ instead of a cookie, which suits clients that have no cookie jar."
   (response-emit '((error . "You must be authenticated to use this API endpoint"))
                  #:status 401))
 
+;; Every write route's unhappy flow is this, so this is where a refused
+;; submission is answered -- and it has to say *why*.  It used to be a bare
+;; redirect to the sign-in page: a reader's comment or song was gone and the
+;; page told them nothing.  Worse, the page they came from still called them
+;; signed in, because a page counts the session cookie and not what the cookie
+;; carries, so a cookie that has aged out or been sealed with keys this
+;; instance no longer has looked like a session everywhere but here.
+;;
+;; The words travel in the address, which is how the site's notifications are
+;; read out of a redirect (see `notice-query' in `(wikimusic controller)',
+;; whose query this is: the two modules cannot import each other).
 (define (back-to-login rc)
-  (redirect-to rc
-               (string->uri (format #f "~a/login"
-                                    (current-myhost)))
-               #:status 302))
+  "Send the client to the sign-in page, and say that the write was refused for
+want of a session."
+  (let ((G_ (:i18n rc)))
+    (redirect-to rc
+                 (string->uri (format #f
+                                      "~a/login?session-ended=true&notify-title=~a&notify-body=~a&notify-duration-millis=12000"
+                                      (current-myhost)
+                                      (uri-encode (G_ "you are not signed in"))
+                                      (uri-encode (G_ "sign in, then send that form once more; nothing was saved"))))
+                 #:status 302)))
 
 ;;; ====== Permissions ======
 ;;;

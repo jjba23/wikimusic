@@ -26,7 +26,6 @@
   #:use-module (hygguile abstraction)
   #:use-module (hygguile components input)
   #:use-module (hygguile components button)
-  #:use-module (srfi srfi-19)
   #:use-module (ice-9 textual-ports)
   #:use-module (artanis route)
   ;; `generate-kv-from-post-qstr' is the framework's own parser for a
@@ -305,43 +304,80 @@ table, its identifier column and its thread follow from ENTITY, which is
 wikimusic's own name for the kind of thing and never a request value.
 
 The body carries `contents', and optionally `parent-identifier' when the
-comment is a reply.  A body with no text is ignored rather than stored, so an
-empty submit cannot leave an empty comment on a page, and the row's author is
-the session's own user."
-  (let* ((body (body-alist rc))
+comment is a reply.  The row's author is the session's own user.
+
+A comment that is not stored is never lost in silence.  A body with no text in
+it is not written, and cannot be: an empty submit would leave an empty comment
+on the page.  A submission whose session no longer opens cannot be attributed
+to anybody, so it is not written either.  Both used to be answered with a bare
+redirect, so the reader's words were gone and the page said nothing about it;
+they are now answered with the reason."
+  (let* ((G_ (:i18n rc))
+         (body (body-alist rc))
          (session (session-payload rc))
          (created-by (and session
                        (assoc-ref session
                                   'owner-id)))
          (contents (assoc-ref body "contents"))
+         (written (and (string? contents)
+                    (not (string-null? (string-trim-both contents)))))
          (parent (assoc-ref body "parent-identifier"))
          (parent (and (string? parent)
                    (not (string=? parent ""))
                    parent)))
-    (when (and created-by
-            (string? contents)
-            (not (string=? contents "")))
-      ;; A nullable column is left out rather than written as #f: kracht
-      ;; renders a bound #f as the literal 0, which `approved_by' -- a foreign
-      ;; key to a user -- would then have to resolve, so an absent parent is an
-      ;; absent column and the table's own NULL applies.
-      (insert-comment (make-sqlite-comment-repository rc) entity
-                      `((identifier unquote
-                                    (generate-string-uuid))
-                        (,(string->symbol (format #f "~a-identifier" entity))
-                         unquote entity-identifier)
-                        (created-by unquote created-by)
-                        (visibility-status . 0)
-                        (contents unquote
-                                  contents)
-                        (created-at unquote
-                                    (current-time))
-                        ,@(if parent
-                            `((parent-identifier unquote parent))
-                            '()))))
-    (redirect-to rc
-                 (string->uri redirect-url)
-                 #:status 302)))
+    (cond
+      ;; The cookie is there and does not open -- it has aged out, or it was
+      ;; sealed with keys this instance no longer has.  Every page shows such a
+      ;; reader as signed in, because a page counts the cookie and not what it
+      ;; carries, so this is where they are told the truth, and the cookie that
+      ;; cannot be used is taken away rather than offered again.
+      [(not created-by)
+       (forget-cookie! rc session-cookie-name)
+       (redirect-to rc
+                    (string->uri (format #f
+                                         "~a/login?session-ended=true~a"
+                                         (current-myhost)
+                                         (notice-query #:title (G_
+                                                                "your session has ended")
+                                                       #:body (G_
+                                                               "sign in again, then post your comment once more; it was not saved")
+                                                       #:duration-millis
+                                                       12000)))
+                    #:status 302)]
+      [(not written)
+       (redirect-to rc
+                    (string->uri (format #f
+                                         "~a?comment-empty=true~a"
+                                         redirect-url
+                                         (notice-query #:title (G_
+                                                                "there was nothing to post")
+                                                       #:body (G_
+                                                               "write your comment first; it was not saved")
+                                                       #:duration-millis
+                                                       10000)))
+                    #:status 302)]
+      [else
+       ;; A nullable column is left out rather than written as #f: kracht
+       ;; renders a bound #f as the literal 0, which `approved_by' -- a foreign
+       ;; key to a user -- would then have to resolve, so an absent parent is an
+       ;; absent column and the table's own NULL applies.
+       (insert-comment (make-sqlite-comment-repository rc) entity
+                       `((identifier unquote
+                                     (generate-string-uuid))
+                         (,(string->symbol (format #f "~a-identifier" entity))
+                          unquote entity-identifier)
+                         (created-by unquote created-by)
+                         (visibility-status . 0)
+                         (contents unquote
+                                   contents)
+                         (created-at unquote
+                                     (current-time))
+                         ,@(if parent
+                             `((parent-identifier unquote parent))
+                             '())))
+       (redirect-to rc
+                    (string->uri redirect-url)
+                    #:status 302)])))
 
 (define* (comment-edit #:key rc entity comment-identifier redirect-url)
   "Rewrite the comment COMMENT-IDENTIFIER of ENTITY, then send the client on to

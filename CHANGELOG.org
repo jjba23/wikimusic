@@ -43,6 +43,18 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
   user edit page reads the permissions column as data rather than evaluating it,
   which is what its own reading of that column already promised.
 
+- A comment that is not stored no longer vanishes without a word. A submission
+  with an empty body is answered with the page it came from and a notice saying
+  nothing was posted, and a submission refused for want of a session is answered
+  with the sign-in page and a notice saying so -- with the cookie that no longer
+  opens taken away, so the reader is not shown a site that still calls them
+  signed in. Both used to be a bare redirect to the sign-in page, which is why a
+  comment could be submitted, answered with a 302, and never reach the table:
+  the cookie counting as a session on every page was not one the write routes
+  would accept. A comment's own =created_at= is written as the seconds since the
+  epoch every other table holds, instead of the printed form of a time object,
+  which is what a stale import of two clock modules had been storing.
+
 * v1.26.1 (2026-12-11)
 
 ** Changed

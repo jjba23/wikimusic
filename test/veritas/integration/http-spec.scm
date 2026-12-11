@@ -24,6 +24,7 @@
 (define-module (veritas integration http-spec)
   #:use-module (veritas veritas)
   #:use-module (app views error)
+  #:use-module (web uri)
   #:use-module (support instance)
   #:export (spec))
 
@@ -93,6 +94,16 @@
 (define (status-of-post path body)
   (and=> (post-answer (current-instance) path body) car))
 
+(define (location-of-post path body)
+  "Return the address BODY posted to PATH is sent on to, or #f."
+  (let ((answer (post-answer-with-headers (current-instance) path body)))
+    (and answer
+      (let ((where (assq-ref (cadr answer) 'location)))
+        ;; The client hands back the address as the framework wrote it, which
+        ;; is a parsed URI rather than the line itself.
+        (and where
+          (uri-decode (if (uri? where) (uri->string where) where)))))))
+
 (define submissions-suite
   (suite "What a submitted form is answered with"
     (test "a sign-in for an account that does not exist is a refusal"
@@ -114,7 +125,20 @@
       ;; body, and the one it must not be is the page for a failure.
       (assert-equal #:name "a write without a session is a redirect, not a failure"
         #:expect 302
-        #:got (status-of-post "/songs/new" "display-name=a+song")))))
+        #:got (status-of-post "/songs/new" "display-name=a+song")))
+
+    (test "a comment that cannot be saved says why"
+      ;; A comment needs a session, and a reader with no session used to be
+      ;; sent to the sign-in page by a bare redirect: their words were gone and
+      ;; nothing said so.  The answer must carry the reason, which a redirect
+      ;; puts in its own address.
+      (let ((where (location-of-post "/songs/uuid/4021cb23-3351-47b3-bc5a-82949b43fc94/comments/new"
+                                     "contents=hello+there")))
+        (assert-true (and where (not (not (string-contains where "/login"))))
+          #:name "the reader is sent to the sign-in page")
+        (assert-true (and where
+                       (not (not (string-contains where "notify-title="))))
+          #:name "and that page is told to say why")))))
 
 ;;; The generated REST API answers from the same pool, through the generated
 ;;; code rather than a controller, so it is the other half of the integration:
