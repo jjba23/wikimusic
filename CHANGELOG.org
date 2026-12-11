@@ -55,6 +55,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
   epoch every other table holds, instead of the printed form of a time object,
   which is what a stale import of two clock modules had been storing.
 
+* v1.26.2 (2026-12-11)
+
+** Changed
+
+- A comment that is not stored now says why, and a comment's date is stored the way every other table stores one.
+
 * v1.26.1 (2026-12-11)
 
 ** Changed
@@ -378,7 +384,7 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 - The bar keeps every one of its controls on a phone: one row of thumb-sized
   targets that scroll sideways, and below 640px the glyphs give way to words so
   each control still names itself.  The theme switch gained its word in all four
-  catalogs (=theme=, =thema=, =tema=, =テーマ=).
+  catalogs (=theme=, =thema=, =tema=, =?????????=).
 - Images that had been drawn empty or oversized are drawn at their panel's size:
   the tile-size control's glyph, the donation figure, the practice block, the
   cover column and the detail column.
