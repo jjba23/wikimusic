@@ -23,55 +23,18 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
-** Fixed
-
-- Every page a form submits to works again. A POST body was read with a
-  procedure the framework does not have -- =alist-from-url-encoded-body= -- so
-  each handler that read one field raised, and sign-in, the password-reset
-  request, the locale preference and every song, artist, genre, comment,
-  artwork and user submission answered 500. The framework's own parser is used
-  now, and each field is delivered as the pair its name and value make: the
-  parser's own two-element lists only made =assoc-ref= answer with a one-element
-  list, so a value never did reach a handler as the text the reader typed. The
-  controllers that looked a row up through a framework model read it through the
-  site's own repository instead, because the model hands its values to the
-  driver as parameters and this deployment's driver has no bind step for them --
-  a sign-in, a user's own page, the user list, a user's edit page, and the edit
-  pages of a song, artist and genre all read without one. A form submitted with
-  an optional field left empty -- an album's info link, a content URL, an
-  external source's URL -- no longer fails on encoding that empty value. The
-  user edit page reads the permissions column as data rather than evaluating it,
-  which is what its own reading of that column already promised.
-
-- A refusal now says what it is. A write that arrives with no session that
-  opens is answered with the sign-in page, a notice, and the dead session cookie
-  expired, so the pages stop calling that reader signed in; a request whose
-  session is good but lacks the permission the route asks for is answered with
-  the site's 403 page instead of being sent back to sign in, which would have
-  handed it the same permissions and lost the reader's work a second time. The
-  notice and the cookie an answer carries are built beside the session they
-  speak about, and the controller re-exports them. The integration spec signs a
-  seeded contributor in and asserts the three answers, that their comment is
-  stored with the seconds since the epoch in =created_at=, and that a permission
-  they do not hold is the 403 page.
-
-- A comment that is not stored no longer vanishes without a word. A submission
-  with an empty body is answered with the page it came from and a notice saying
-  nothing was posted, and a submission refused for want of a session is answered
-  with the sign-in page and a notice saying so -- with the cookie that no longer
-  opens taken away, so the reader is not shown a site that still calls them
-  signed in. Both used to be a bare redirect to the sign-in page, which is why a
-  comment could be submitted, answered with a 302, and never reach the table:
-  the cookie counting as a session on every page was not one the write routes
-  would accept. A comment's own =created_at= is written as the seconds since the
-  epoch every other table holds, instead of the printed form of a time object,
-  which is what a stale import of two clock modules had been storing.
-
 * v1.26.3 (2026-12-11)
 
 ** Changed
 
-- A refused write now says why: a request with a session that no longer opens is sent to sign in with a notice, and its dead cookie is expired, so pages stop calling that reader signed in; a request whose session is good but lacks the route's permission is answered with the site's 403 page instead of a sign-in loop that would hand back the same permissions. A comment is stored with its created_at as the seconds since the epoch.
+- A refused write now says why: a request whose session no longer opens is
+  sent to sign in with a notice, and its dead cookie is expired, so pages stop
+  calling that reader signed in; a request whose session is good but lacks the
+  route's permission is answered with the site's 403 page instead of a sign-in
+  loop that would hand back the same permissions.
+
+- The release commit pins the jointhefreeworld channel to =475e182=, the trunk
+  tip at release time.
 
 * v1.26.2 (2026-12-11)
 
@@ -402,7 +365,7 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 - The bar keeps every one of its controls on a phone: one row of thumb-sized
   targets that scroll sideways, and below 640px the glyphs give way to words so
   each control still names itself.  The theme switch gained its word in all four
-  catalogs (=theme=, =thema=, =tema=, =?????????=).
+  catalogs (=theme=, =thema=, =tema=, =テーマ=).
 - Images that had been drawn empty or oversized are drawn at their panel's size:
   the tile-size control's glyph, the donation figure, the practice block, the
   cover column and the detail column.
