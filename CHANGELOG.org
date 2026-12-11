@@ -67,6 +67,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
   epoch every other table holds, instead of the printed form of a time object,
   which is what a stale import of two clock modules had been storing.
 
+* v1.26.3 (2026-12-11)
+
+** Changed
+
+- A refused write now says why: a request with a session that no longer opens is sent to sign in with a notice, and its dead cookie is expired, so pages stop calling that reader signed in; a request whose session is good but lacks the route's permission is answered with the site's 403 page instead of a sign-in loop that would hand back the same permissions. A comment is stored with its created_at as the seconds since the epoch.
+
 * v1.26.2 (2026-12-11)
 
 ** Changed
