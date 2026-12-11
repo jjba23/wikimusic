@@ -43,6 +43,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
   user edit page reads the permissions column as data rather than evaluating it,
   which is what its own reading of that column already promised.
 
+* v1.26.1 (2026-12-11)
+
+** Changed
+
+- Every page a form submits to works again: a POST body is read the way the framework delivers it, the rows behind a sign-in and every edit page are read through the site's own repositories, a form with an optional field left empty no longer fails on encoding it, and the user edit page reads the permissions column as data.
+
 * v1.26.0 (2026-12-07)
 
 ** Changed
