@@ -13,7 +13,6 @@
   (wikimusic auth)
   (wikimusic sqlite util)
   (ice-9 string-fun)
-  (app models users)
   (wikimusic sqlite user)
   (wikimusic domain user)
   (bewaking bewaking)

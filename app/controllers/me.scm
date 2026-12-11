@@ -8,7 +8,6 @@
 (import (wikimusic html)
   (web uri)
   (ice-9 string-fun)
-  (app models users)
   (wikimusic config)
   (wikimusic env)
   (wikimusic auth)
@@ -33,10 +32,11 @@
 (define (string-keyed row)
   "Return ROW with its column names as strings, or #f.
 
-A repository row names its columns with symbols and spells `created_at' with
-a hyphen; the user pages and the invitation writer read a user by the column
-names the table itself uses, so a row is converted once here instead of in
-each of them."
+A repository row names its columns with symbols, and one of them is
+`created-at'; this only turns each name into a string, so that name stays
+`created-at' and is not the table's `created_at'.  The user pages and the
+invitation writer read a user by string names, which is what this gives
+them, so the conversion happens once here instead of in each of them."
   (and row
     (map (lambda (column)
            (cons (symbol->string (car column)) (cdr column))) row)))
