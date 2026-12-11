@@ -43,6 +43,18 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
   user edit page reads the permissions column as data rather than evaluating it,
   which is what its own reading of that column already promised.
 
+- A refusal now says what it is. A write that arrives with no session that
+  opens is answered with the sign-in page, a notice, and the dead session cookie
+  expired, so the pages stop calling that reader signed in; a request whose
+  session is good but lacks the permission the route asks for is answered with
+  the site's 403 page instead of being sent back to sign in, which would have
+  handed it the same permissions and lost the reader's work a second time. The
+  notice and the cookie an answer carries are built beside the session they
+  speak about, and the controller re-exports them. The integration spec signs a
+  seeded contributor in and asserts the three answers, that their comment is
+  stored with the seconds since the epoch in =created_at=, and that a permission
+  they do not hold is the 403 page.
+
 - A comment that is not stored no longer vanishes without a word. A submission
   with an empty body is answered with the page it came from and a notice saying
   nothing was posted, and a submission refused for want of a session is answered

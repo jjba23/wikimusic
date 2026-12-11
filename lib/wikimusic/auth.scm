@@ -41,6 +41,7 @@
   #:use-module (srfi srfi-1)
   #:use-module (web uri)
   #:use-module (artanis artanis)
+  #:use-module (artanis cookie)
   #:use-module (artanis route)
   ;; `string->sha-256' verifies the passwords still on file in the old scheme;
   ;; it comes from NSS, which Guile reaches through Artanis.
@@ -50,7 +51,10 @@
   #:use-module (bewaking crypto)
   #:use-module (bewaking password)
   #:use-module (wikimusic env)
+  #:use-module (app views error)
   #:export (session-cookie-name session-token-validity-seconds
+                                notice-query
+                                remember-cookie! forget-cookie!
                                 password-reset-validity-seconds
                                 authorized-payload
                                 back-to-login
@@ -77,6 +81,74 @@
 ;; hour it is good for.
 (define password-reset-validity-seconds
   3600)
+
+;;; ====== Saying why a request was refused ======
+;;;
+;;; A controller that has just done something the reader cannot see -- sent a
+;;; mail, refused a sign-in, changed a password -- has to say so on the page it
+;;; sends them to next, because there is nowhere else to say it: the work is
+;;; finished and the reader is no longer looking at the form that started it.
+;;;
+;;; The site's notifications are the framework's own, and they are read out of
+;;; the address (`show-notifications-from-url-js' looks for these three query
+;;; parameters), so a redirect carries the words and the page it lands on shows
+;;; them without knowing which flow produced them.  That keeps one mechanism for
+;;; every such message instead of one banner per form, and it is why this
+;;; returns a fragment rather than writing any markup.  It lives here because
+;;; the refusal below is written in the same terms, and this module cannot
+;;; import the one that used to hold it.
+(define* (notice-query #:key title body
+                       (duration-millis #f))
+  "Return the query-string fragment that asks a page to show a notification.
+
+TITLE and BODY are the notification's two lines, already translated; either
+may be left out.  The answer always begins with @code{&}, so it is appended to
+the flag the redirect already carries -- the flag @code{?created=true} becomes
+@code{?created=true&notify-title=...}.  When neither line is given the empty
+string comes back, so a caller may append the answer unconditionally."
+  (if (and (or (not (string? title))
+             (equal? "" title))
+        (or (not (string? body))
+          (equal? "" body))) ""
+    (string-append "&notify-title="
+                   (uri-encode (if (string? title) title ""))
+                   "&notify-body="
+                   (uri-encode (if (string? body) body ""))
+                   (if duration-millis
+                     (format #f "&notify-duration-millis=~a"
+                             duration-millis) ""))))
+
+;;; ====== A cookie belongs to the answer that sets it ======
+;;;
+;;; `:cookies-set!' is the shortcut that looks right and is not: artanis builds
+;;; one cookie record for a rule when the rule is registered (`new-oht' runs
+;;; once, inside `define-handler') and appends that record to every answer the
+;;; rule gives, so a value one request writes is handed to whoever reads the
+;;; next page.  A session token is the worst of it -- the last sign-in's token
+;;; arriving in another visitor's jar -- but a preference moves the same way,
+;;; from one reader to the next.  A record built here, in the request that made
+;;; the choice, belongs to that answer alone, which is what a cookie is.
+
+(define* (remember-cookie! rc name value #:key (expires (* 3600 24 365)))
+  "Add NAME, holding VALUE, to the answer the request in RC is about to send.
+
+The cookie is good for the whole site and out of reach of a script, and lapses
+after EXPIRES seconds -- a year unless the caller says otherwise.
+@code{forget-cookie!} takes one away."
+  (rc-set-cookie! rc
+                  (cons (new-cookie #:npv `((,name . ,value))
+                                    #:expires expires
+                                    #:path "/"
+                                    #:secure #t
+                                    #:http-only #t)
+                        (rc-set-cookie rc))))
+
+(define* (forget-cookie! rc name)
+  "Expire NAME in the answer the request in RC is about to send.
+
+A reader's browser drops a cookie whose expiry is in the past; emptying the
+value alone would leave an empty cookie in the jar until its own expiry."
+  (remember-cookie! rc name #f #:expires #t))
 
 (define* (authorized-payload #:key token
                              (needed '()))
@@ -138,28 +210,45 @@ instead of a cookie, which suits clients that have no cookie jar."
   (response-emit '((error . "You must be authenticated to use this API endpoint"))
                  #:status 401))
 
-;; Every write route's unhappy flow is this, so this is where a refused
-;; submission is answered -- and it has to say *why*.  It used to be a bare
-;; redirect to the sign-in page: a reader's comment or song was gone and the
-;; page told them nothing.  Worse, the page they came from still called them
-;; signed in, because a page counts the session cookie and not what the cookie
-;; carries, so a cookie that has aged out or been sealed with keys this
-;; instance no longer has looked like a session everywhere but here.
+;; Every route's unhappy flow is this, so this is where a refused request is
+;; answered -- and the two ways to be refused cannot share one answer.
 ;;
-;; The words travel in the address, which is how the site's notifications are
-;; read out of a redirect (see `notice-query' in `(wikimusic controller)',
-;; whose query this is: the two modules cannot import each other).
+;; A request with no session worth the name -- no cookie, or one that has aged
+;; out, or one sealed with keys this instance no longer has -- is sent to sign
+;; in, told why, and rid of the cookie that cannot be used.  Every page counts
+;; the cookie and not what it holds, so nothing else would stop such a cookie
+;; looking like a session; taking it away is what makes the page and the write
+;; agree.  A request whose session opens but lacks the permission the route
+;; asks for is not sent back to sign in: that would be a dead end, because
+;; signing in again would hand it the same permissions.  It gets the page that
+;; says the site refused.
 (define (back-to-login rc)
-  "Send the client to the sign-in page, and say that the write was refused for
-want of a session."
-  (let ((G_ (:i18n rc)))
-    (redirect-to rc
-                 (string->uri (format #f
-                                      "~a/login?session-ended=true&notify-title=~a&notify-body=~a&notify-duration-millis=12000"
-                                      (current-myhost)
-                                      (uri-encode (G_ "you are not signed in"))
-                                      (uri-encode (G_ "sign in, then send that form once more; nothing was saved"))))
-                 #:status 302)))
+  "Answer the request in RC: the site's 403 page when its session opens but
+lacks what the route asks for, and the sign-in page, with the reason, when
+there is no session to speak of."
+  (let* ((token (:cookies-value rc session-cookie-name))
+         (session (and (string? token)
+                    (not (string-null? token))
+                    (decrypt-token #:token token
+                                   #:encryption-key encryption-key
+                                   #:signing-key signing-key)))
+         (usable? (and session (token-valid? #:token session))))
+    (cond
+      [usable? (response-emit (error-page-html 403)
+                              #:status 403)]
+      [else (forget-cookie! rc session-cookie-name)
+        (let ((G_ (:i18n rc)))
+          (redirect-to rc
+                       (string->uri (format #f
+                                            "~a/login?session-ended=true~a"
+                                            (current-myhost)
+                                            (notice-query #:title (G_
+                                                                   "you are not signed in")
+                                                          #:body (G_
+                                                                  "sign in, then send that form once more; nothing was saved")
+                                                          #:duration-millis
+                                                          12000)))
+                       #:status 302))])))
 
 ;;; ====== Permissions ======
 ;;;

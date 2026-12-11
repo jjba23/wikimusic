@@ -41,6 +41,8 @@
 
 (define-module (support instance)
   #:use-module (ice-9 format)
+  #:use-module (ice-9 popen)
+  #:use-module (ice-9 rdelim)
   #:use-module (ice-9 iconv)
   #:use-module (ice-9 match)
   #:use-module (ice-9 textual-ports)
@@ -53,6 +55,7 @@
                        instance-database instance-conf instance-port
                        instance-log migrate! start! stop! delete!
                        answer post-answer post-answer-with-headers
+                       sql! sql-output
                        wait-until-serving!
                        call-with-database call-with-serving-instance))
 
@@ -225,12 +228,13 @@ making the request at all."
 ;; back from one posts the body a browser posts.  The body is the bytes a form
 ;; would send, url-encoded, and the answer is read the same way `answer' reads
 ;; a page: a status that is not 2xx is still an answer.
-(define (post-answer-with-headers instance path body)
+(define* (post-answer-with-headers instance path body #:key cookie)
   "Return `(CODE HEADERS BODY)' for BODY posted to PATH, or #f when the
 instance cannot be reached at all.
 
 A redirect's own words are in its headers and not in its body -- it has none
--- so a spec that proves *where* a submission is sent has to read them."
+-- so a spec that proves *where* a submission is sent has to read them.  A
+COOKIE is the line a browser would send, for a spec that has signed in."
   (catch #t
          (lambda ()
            (let-values (((response body)
@@ -238,12 +242,31 @@ A redirect's own words are in its headers and not in its body -- it has none
                                             (instance-port instance)
                                             path)
                                     #:body body
-                                    #:headers '((content-type
-                                                 . (application/x-www-form-urlencoded))))))
+                                    #:headers (append '((content-type
+                                                         . (application/x-www-form-urlencoded)))
+                                                     (if cookie
+                                                       `((cookie . ,cookie))
+                                                       '())))))
              (list (response-code response)
                    (response-headers response)
                    (body-as-string body))))
          (lambda args #f)))
+
+;; A spec that needs an account or a row writes it with the tool a deployment
+;; uses, against the instance's own database: the site has no sign-up route,
+;; and the point of these cases is what a signed-in reader is answered with.
+(define (sql! instance statement)
+  "Run STATEMENT against INSTANCE's database, and answer whether it was
+accepted."
+  (zero? (system* "sqlite3" (instance-database instance) statement)))
+
+(define (sql-output instance statement)
+  "Return the first line STATEMENT answers for INSTANCE's database, or #f."
+  (let ((port (open-pipe* OPEN_READ "sqlite3" (instance-database instance)
+                          statement)))
+    (let ((line (read-line port)))
+      (close-pipe port)
+      (if (eof-object? line) #f line))))
 
 (define (post-answer instance path body)
   "Return `(CODE . BODY)' for BODY posted to PATH, or #f when the instance

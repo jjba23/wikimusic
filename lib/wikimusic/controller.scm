@@ -33,7 +33,6 @@
   ;; used to call (`alist-from-url-encoded-body') is not in the framework at
   ;; all, so every POST that read a field raised and answered 500.
   #:use-module (artanis utils)
-  #:use-module (artanis cookie)
   #:use-module (artanis db)
   #:use-module (artanis artanis)
   #:use-module (wikimusic sqlite util)
@@ -45,8 +44,11 @@
   #:use-module (bewaking bewaking)
   #:use-module (app views error)
   #:use-module (kracht prelude)
-  #:export (body-alist notice-query
-                       remember-cookie! forget-cookie!
+  ;; The notice and the cookie an answer carries are built beside the session
+  ;; they speak about; they are re-exported here so every controller that
+  ;; imports this one keeps what it had.
+  #:re-export (notice-query remember-cookie! forget-cookie!)
+  #:export (body-alist
                        delete-artwork
                        entity-or-404
                        session-payload
@@ -87,70 +89,6 @@ value that was never the form's."
              (cons (car field)
                    (cadr field)))
            (generate-kv-from-post-qstr body)))))
-
-;; A controller that has just done something the reader cannot see -- sent a
-;; mail, refused a sign-in, changed a password -- has to say so on the page it
-;; sends them to next, because there is nowhere else to say it: the work is
-;; finished and the reader is no longer looking at the form that started it.
-;;
-;; The site's notifications are the framework's own, and they are read out of
-;; the address (`show-notifications-from-url-js' looks for these three query
-;; parameters), so a redirect carries the words and the page it lands on shows
-;; them without knowing which flow produced them.  That keeps one mechanism for
-;; every such message instead of one banner per form, and it is why this
-;; returns a fragment rather than writing any markup.
-(define* (notice-query #:key title body
-                       (duration-millis #f))
-  "Return the query-string fragment that asks a page to show a notification.
-
-TITLE and BODY are the notification's two lines, already translated; either
-may be left out.  The answer always begins with @code{&}, so it is appended to
-the flag the redirect already carries -- the flag @code{?created=true} becomes
-@code{?created=true&notify-title=...}.  When neither line is given the empty
-string comes back, so a caller may append the answer unconditionally."
-  (if (and (or (not (string? title))
-             (equal? "" title))
-        (or (not (string? body))
-          (equal? "" body))) ""
-    (string-append "&notify-title="
-                   (uri-encode (if (string? title) title ""))
-                   "&notify-body="
-                   (uri-encode (if (string? body) body ""))
-                   (if duration-millis
-                     (format #f "&notify-duration-millis=~a"
-                             duration-millis) ""))))
-
-;;; ====== A cookie belongs to the answer that sets it ======
-;;;
-;;; `:cookies-set!' is the shortcut that looks right and is not: artanis builds
-;;; one cookie record for a rule when the rule is registered (`new-oht' runs
-;;; once, inside `define-handler') and appends that record to every answer the
-;;; rule gives, so a value one request writes is handed to whoever reads the
-;;; next page.  A session token is the worst of it -- the last sign-in's token
-;;; arriving in another visitor's jar -- but a preference moves the same way,
-;;; from one reader to the next.  A record built here, in the request that made
-;;; the choice, belongs to that answer alone, which is what a cookie is.
-
-(define* (remember-cookie! rc name value #:key (expires (* 3600 24 365)))
-  "Add NAME, holding VALUE, to the answer the request in RC is about to send.
-
-The cookie is good for the whole site and out of reach of a script, and lapses
-after EXPIRES seconds -- a year unless the caller says otherwise.
-@code{forget-cookie!} takes one away."
-  (rc-set-cookie! rc
-                  (cons (new-cookie #:npv `((,name . ,value))
-                                    #:expires expires
-                                    #:path "/"
-                                    #:secure #t
-                                    #:http-only #t)
-                        (rc-set-cookie rc))))
-
-(define* (forget-cookie! rc name)
-  "Expire NAME in the answer the request in RC is about to send.
-
-A reader's browser drops a cookie whose expiry is in the past; emptying the
-value alone would leave an empty cookie in the jar until its own expiry."
-  (remember-cookie! rc name #f #:expires #t))
 
 (define* (entity-or-404 entity entity-name identifier)
   "Return ENTITY, or answer the request with a 404 page when there is none.
@@ -315,6 +253,8 @@ they are now answered with the reason."
   (let* ((G_ (:i18n rc))
          (body (body-alist rc))
          (session (session-payload rc))
+         ;; The route has already refused a request without a session, so this
+         ;; is the writer's own id; a comment is only ever written for one.
          (created-by (and session
                        (assoc-ref session
                                   'owner-id)))
@@ -325,59 +265,40 @@ they are now answered with the reason."
          (parent (and (string? parent)
                    (not (string=? parent ""))
                    parent)))
-    (cond
-      ;; The cookie is there and does not open -- it has aged out, or it was
-      ;; sealed with keys this instance no longer has.  Every page shows such a
-      ;; reader as signed in, because a page counts the cookie and not what it
-      ;; carries, so this is where they are told the truth, and the cookie that
-      ;; cannot be used is taken away rather than offered again.
-      [(not created-by)
-       (forget-cookie! rc session-cookie-name)
-       (redirect-to rc
-                    (string->uri (format #f
-                                         "~a/login?session-ended=true~a"
-                                         (current-myhost)
-                                         (notice-query #:title (G_
-                                                                "your session has ended")
-                                                       #:body (G_
-                                                               "sign in again, then post your comment once more; it was not saved")
-                                                       #:duration-millis
-                                                       12000)))
-                    #:status 302)]
-      [(not written)
-       (redirect-to rc
-                    (string->uri (format #f
-                                         "~a?comment-empty=true~a"
-                                         redirect-url
-                                         (notice-query #:title (G_
-                                                                "there was nothing to post")
-                                                       #:body (G_
-                                                               "write your comment first; it was not saved")
-                                                       #:duration-millis
-                                                       10000)))
-                    #:status 302)]
-      [else
-       ;; A nullable column is left out rather than written as #f: kracht
-       ;; renders a bound #f as the literal 0, which `approved_by' -- a foreign
-       ;; key to a user -- would then have to resolve, so an absent parent is an
-       ;; absent column and the table's own NULL applies.
-       (insert-comment (make-sqlite-comment-repository rc) entity
-                       `((identifier unquote
-                                     (generate-string-uuid))
-                         (,(string->symbol (format #f "~a-identifier" entity))
-                          unquote entity-identifier)
-                         (created-by unquote created-by)
-                         (visibility-status . 0)
-                         (contents unquote
-                                   contents)
-                         (created-at unquote
-                                     (current-time))
-                         ,@(if parent
-                             `((parent-identifier unquote parent))
-                             '())))
-       (redirect-to rc
-                    (string->uri redirect-url)
-                    #:status 302)])))
+    (if written
+      (begin
+        ;; A nullable column is left out rather than written as #f: kracht
+        ;; renders a bound #f as the literal 0, which `approved_by' -- a foreign
+        ;; key to a user -- would then have to resolve, so an absent parent is an
+        ;; absent column and the table's own NULL applies.
+        (insert-comment (make-sqlite-comment-repository rc) entity
+                        `((identifier unquote
+                                      (generate-string-uuid))
+                          (,(string->symbol (format #f "~a-identifier" entity))
+                           unquote entity-identifier)
+                          (created-by unquote created-by)
+                          (visibility-status . 0)
+                          (contents unquote
+                                    contents)
+                          (created-at unquote
+                                      (current-time))
+                          ,@(if parent
+                              `((parent-identifier unquote parent))
+                              '())))
+        (redirect-to rc
+                     (string->uri redirect-url)
+                     #:status 302))
+      (redirect-to rc
+                   (string->uri (format #f
+                                        "~a?comment-empty=true~a"
+                                        redirect-url
+                                        (notice-query #:title (G_
+                                                               "there was nothing to post")
+                                                      #:body (G_
+                                                              "write your comment first; it was not saved")
+                                                      #:duration-millis
+                                                      10000)))
+                   #:status 302))))
 
 (define* (comment-edit #:key rc entity comment-identifier redirect-url)
   "Rewrite the comment COMMENT-IDENTIFIER of ENTITY, then send the client on to

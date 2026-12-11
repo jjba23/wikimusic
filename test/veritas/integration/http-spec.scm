@@ -23,8 +23,12 @@
 
 (define-module (veritas integration http-spec)
   #:use-module (veritas veritas)
+  #:use-module (ice-9 format)
+  #:use-module (ice-9 popen)
+  #:use-module (srfi srfi-1)
   #:use-module (app views error)
   #:use-module (web uri)
+  #:use-module (wikimusic auth)
   #:use-module (support instance)
   #:export (spec))
 
@@ -154,9 +158,127 @@
       (assert-true (shows? "/api/v1/songs" "\"items\":[]")
         #:name "and offers none"))))
 
+;;; A contributor.  Nothing here is visible to a reader who is not signed in,
+;;; and the site has no sign-up route, so the account and the row it works on
+;;; are written into the instance's database the way a deployment writes the
+;;; first one.  What is asserted is the rule a contributor will meet on their
+;;; first day: what they write is stored, they are not asked to sign in again
+;;; for a permission they do not hold, and a page they do not own is out of
+;;; reach.
+(define (cookie-of answer)
+  "Return the session cookie the answer set, as a request sends it back."
+  (let ((set (and answer (assq-ref (cadr answer) 'set-cookie))))
+    (and set
+      (let* ((lines (if (list? set) set (list set)))
+             (session (find (lambda (line)
+                              (and (string? line)
+                                   (string-prefix? (string-append session-cookie-name
+                                                                  "=")
+                                                   line)))
+                            lines)))
+        (and session
+          (let ((end (string-contains session ";")))
+            (if end (substring session 0 end) session)))))))
+
+(define (sign-in! email password)
+  "Sign EMAIL in on this instance, and return the cookie the answer sets."
+  (cookie-of (post-answer-with-headers (current-instance)
+                                       "/login"
+                                       (format #f "email=~a&password=~a"
+                                               (uri-encode email)
+                                               (uri-encode password)))))
+
+;; The account goes in before any suite runs: the runner decides the order its
+;; cases run in, and a fixture written by one of them is not there for the one
+;; before it.  No row is seeded: a comment names the song it hangs off, and the
+;; write is what these cases are about.
+(define contributor-song-identifier
+  "4021cb23-3351-47b3-bc5a-82949b43fc94")
+
+(define (seed-contributor! instance)
+  "Write the contributor, holding `wikimusic:song-create' only."
+  (sql! instance
+        (format #f
+                "insert into users (identifier, email, password, salt, permissions, username) values ('u-test', 'writer@example.org', '~a', '', '(wikimusic:song-create)', 'writer');"
+                (hash-password "correct horse battery staple"))))
+
+(define contributor-suite
+  (suite "What a signed-in contributor is answered with"
+    (test "the account is ready"
+      (assert-equal #:name "the account the cases sign in with is on file"
+        #:expect "writer@example.org"
+        #:got (sql-output (current-instance)
+                          "select email from users where identifier = 'u-test'")))
+
+    (test "a comment by a signed-in contributor is stored"
+      (let* ((cookie (sign-in! "writer@example.org"
+                               "correct horse battery staple"))
+             (instance (current-instance)))
+        (assert-true (and cookie (string? cookie))
+          #:name "the sign-in answers with a session cookie")
+        (assert-equal #:name "the comment is answered with a redirect"
+          #:expect 302
+          #:got (car (post-answer-with-headers instance
+                                               (format #f
+                                                       "/songs/uuid/~a/comments/new"
+                                                       contributor-song-identifier)
+                                               "contents=hello+from+a+contributor"
+                                               #:cookie cookie)))
+        (assert-equal #:name "and the row carries what was written"
+          #:expect "hello from a contributor"
+          #:got (sql-output instance "select contents from song_comments where contents like 'hello from a%'"))
+        (assert-equal #:name "with the seconds since the epoch every other table holds"
+          #:expect "1"
+          #:got (sql-output instance "select typeof(created_at) = 'text' and created_at glob '[0-9]*' and length(created_at) = 10 from song_comments where contents like 'hello from a%'"))))
+
+    (test "a permission the contributor does not hold is the 403 page"
+      ;; Deleting an artwork asks for `song-delete', which this account does not
+      ;; hold.  Signing in again would not give it the permission, so the answer
+      ;; must not be the sign-in page.
+      (let* ((cookie (sign-in! "writer@example.org"
+                               "correct horse battery staple")))
+        (assert-equal #:name "the request is refused, not redirected"
+          #:expect 403
+          #:got (car (post-answer-with-headers (current-instance)
+                                               (format #f
+                                                       "/songs/uuid/~a/artworks/artwork-test/delete"
+                                                       contributor-song-identifier)
+                                               ""
+                                               #:cookie cookie)))))
+
+    (test "a refusal without a session takes the dead cookie away"
+      (let* ((answer (post-answer-with-headers (current-instance)
+                                               (format #f
+                                                       "/songs/uuid/~a/comments/new"
+                                                       contributor-song-identifier)
+                                               "contents=hello+there"))
+             (set (and answer (assq-ref (cadr answer) 'set-cookie)))
+             (lines (if (list? set) set (list set)))
+             (session (find (lambda (line)
+                              (and (string? line)
+                                   (string-prefix? (string-append session-cookie-name
+                                                                  "=")
+                                                   line)))
+                            lines)))
+        (assert-equal #:name "the reader is sent to the sign-in page"
+          #:expect 302
+          #:got (car answer))
+        (assert-true (and=> (assq-ref (cadr answer) 'location)
+                       (lambda (where)
+                         (let ((where (if (uri? where) (uri->string where) where)))
+                           (and (string? where)
+                                (not (not (string-contains where
+                                                            "notify-title=")))))))
+          #:name "and that page is told to say why")
+        (assert-true (and session
+                       (not (not (string-contains session
+                                                  "x-bewaking-wikimusic"))))
+          #:name "the answer also expires the session cookie")))))
+
 (define (spec)
   (call-with-serving-instance
    (lambda (instance)
+     (seed-contributor! instance)
      (parameterize ((current-instance instance))
        (veritas-run pages-suite submissions-suite status-pages-suite
-                    api-suite)))))
+                    api-suite contributor-suite)))))
