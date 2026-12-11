@@ -23,8 +23,25 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
-Nothing has landed since =v1.26.0=.  A change waits here under /Added/, /Changed/
-or /Fixed/, and the heading takes its version and its day when the release is cut.
+** Fixed
+
+- Every page a form submits to works again. A POST body was read with a
+  procedure the framework does not have -- =alist-from-url-encoded-body= -- so
+  each handler that read one field raised, and sign-in, the password-reset
+  request, the locale preference and every song, artist, genre, comment,
+  artwork and user submission answered 500. The framework's own parser is used
+  now, and each field is delivered as the pair its name and value make: the
+  parser's own two-element lists only made =assoc-ref= answer with a one-element
+  list, so a value never did reach a handler as the text the reader typed. The
+  controllers that looked a row up through a framework model read it through the
+  site's own repository instead, because the model hands its values to the
+  driver as parameters and this deployment's driver has no bind step for them --
+  a sign-in, a user's own page, the user list, a user's edit page, and the edit
+  pages of a song, artist and genre all read without one. A form submitted with
+  an optional field left empty -- an album's info link, a content URL, an
+  external source's URL -- no longer fails on encoding that empty value. The
+  user edit page reads the permissions column as data rather than evaluating it,
+  which is what its own reading of that column already promised.
 
 * v1.26.0 (2026-12-07)
 

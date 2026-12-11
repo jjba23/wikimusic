@@ -23,7 +23,7 @@
 (post "/preferences/locale"
       #:cookies #t
       (lambda (rc)
-        (let* ((body (alist-from-url-encoded-body (rc-body rc)))
+        (let* ((body (body-alist rc))
                (user-lang (assoc-ref body "user-lang"))
                (return-to (assoc-ref body "return-to"))
                ;; Where the choice was made, so a reader who changes the

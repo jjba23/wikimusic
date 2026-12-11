@@ -54,15 +54,10 @@
                  ;; Editing writes to a row someone owns, so the row is read
                  ;; first: its creator decides whether this session may change
                  ;; it (see `guard-owner').
-                 (row (entity-or-404 (car ($genres 'get
-                                                   #:condition (where
-                                                                #:identifier
-                                                                (params
-                                                                 rc
-                                                                 "uuid"))))
+                 (row (entity-or-404 (car (get-genre-by-id (make-sqlite-genre-repository rc) (params rc "uuid")))
                                      "genre"
                                      (params rc "uuid")))
-                 (created-by (assoc-ref row "created_by")))
+                 (created-by (assq-ref row 'created-by)))
             (when (guard-owner #:rc rc
                                #:created-by created-by)
               (sql-execute! rc
@@ -164,7 +159,7 @@
                (genre-identifier unquote (params rc "uuid"))
                (created-by unquote user-identifier)
                (visibility-status . 0)
-               (content-url unquote (uri-encode (assoc-ref body "content-url")))
+               (content-url unquote (uri-encode (assoc-ref-or-empty-str body "content-url")))
                (content-caption unquote (assoc-ref body "content-caption"))
                (order-value unquote (assoc-ref body "order-value"))
                (created-at unquote (current-time))))
@@ -220,19 +215,17 @@
          (uuid (params rc "uuid"))
          (user-identifier (assoc-ref t
                                      'owner-id))
-         (rec (car ($genres 'get
-                            #:condition (where #:identifier uuid))))
+         (rec (car (get-genre-by-id (make-sqlite-genre-repository rc) uuid)))
          (new-uuid (generate-string-uuid))
          (ex-op (filter (lambda (o)
                           (equal? user-identifier
-                                  (assoc-ref o "created_by")))
-                        ($genre_opinions 'get
-                                         #:condition (where #:genre_identifier
-                                                            uuid)))))
+                                  (assq-ref o 'created-by)))
+                        (get-opinions-by-entity-ids (make-sqlite-opinion-repository rc)
+                        'genre (list uuid)))))
     (if (not (nil? ex-op))
       (delete-opinion-by-id (make-sqlite-opinion-repository rc)
                              'genre
-                             (assoc-ref (car ex-op) "identifier")))
+                             (assq-ref (car ex-op) 'identifier)))
     (insert-opinion
                      (make-sqlite-opinion-repository rc)
                      'genre
@@ -435,13 +428,13 @@
              'genre
              `((identifier unquote new-uuid)
                (genre-identifier unquote (params rc "uuid"))
-               (wikipedia-url unquote (uri-encode (assoc-ref body
+               (wikipedia-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                              "wikipedia-url")))
-               (soundcloud-url unquote (uri-encode (assoc-ref body
+               (soundcloud-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                               "soundcloud-url")))
-               (youtube-url unquote (uri-encode (assoc-ref body
+               (youtube-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                            "youtube-url")))
-               (spotify-url unquote (uri-encode (assoc-ref body
+               (spotify-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                            "spotify-url")))
                (created-by unquote user-identifier)
                (created-at unquote (current-time))))

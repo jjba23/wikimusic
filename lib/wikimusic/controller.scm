@@ -4,6 +4,9 @@
 ;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (wikimusic controller)
+  ;; `bytevector-length' is what tells an empty body from a full one here; it
+  ;; is not in `(guile)' by default.
+  #:use-module (rnrs bytevectors)
   #:use-module (web server)
   #:use-module (web request)
   #:use-module (web response)
@@ -26,6 +29,11 @@
   #:use-module (srfi srfi-19)
   #:use-module (ice-9 textual-ports)
   #:use-module (artanis route)
+  ;; `generate-kv-from-post-qstr' is the framework's own parser for a
+  ;; url-encoded body; it is the one artanis ships, and the name this module
+  ;; used to call (`alist-from-url-encoded-body') is not in the framework at
+  ;; all, so every POST that read a field raised and answered 500.
+  #:use-module (artanis utils)
   #:use-module (artanis cookie)
   #:use-module (artanis db)
   #:use-module (artanis artanis)
@@ -59,11 +67,27 @@ button, a client that posts an empty body, a request built by hand -- and the
 parser is handed a bytevector, so it raises over an absent body.  A request
 carrying no parameters is a request with no fields, not a fault, and every
 handler that reads one field out of a body wants the same answer to it: an
-empty list, on which `assoc-ref' answers #f for every name."
+empty list, on which `assoc-ref' answers #f for every name.
+
+Each field is a pair whose car is the field's name and whose cdr is its
+value.  The framework's parser answers with two-element lists instead, and
+`assoc-ref' over one of those answers with a one-element list: every field a
+form sent used to reach the handler as a list rather than as the text the
+reader typed, so a login was refused and a write stored -- or failed on -- a
+value that was never the form's."
   (let ((body (rc-body rc)))
-    (if (nil? body)
-      '()
-      (alist-from-url-encoded-body body))))
+    (if (or (nil? body)
+          (and (string? body)
+            (string-null? body))
+          (and (bytevector? body)
+            (zero? (bytevector-length body)))) '()
+      ;; The parser takes the bytevector a POST arrives with as well as a
+      ;; string, and decodes each value it splits out, so a field holding an
+      ;; encoded `=' -- a base64 data URL -- comes back whole.
+      (map (lambda (field)
+             (cons (car field)
+                   (cadr field)))
+           (generate-kv-from-post-qstr body)))))
 
 ;; A controller that has just done something the reader cannot see -- sent a
 ;; mail, refused a sign-in, changed a password -- has to say so on the page it

@@ -14,6 +14,8 @@
   (wikimusic sqlite util)
   (ice-9 string-fun)
   (app models users)
+  (wikimusic sqlite user)
+  (wikimusic domain user)
   (bewaking bewaking)
   (app views login))
 
@@ -39,14 +41,24 @@
                (body (body-alist rc))
                (email (assoc-ref body "email"))
                (password (assoc-ref body "password"))
-               (u ($users 'get
-                          #:ret 'top
-                          #:condition (where #:email email))))
+               ;; An empty body -- a submit button on its own, a client that
+               ;; posted nothing -- asks about no address at all, and no
+               ;; address is no account, which is the answer below.
+               ;;
+               ;; The row is read through the project's own repository and not
+               ;; through the framework's model: a model query carries its
+               ;; values to the driver as parameters, and this deployment's
+               ;; driver has no bind step for them (see `trim-dbi-autoload' in
+               ;; `manifest.scm').
+               (u (and (string? email)
+                       (not (string=? email ""))
+                       (get-user-by-email (make-sqlite-user-repository rc)
+                                          email))))
           ;; A refused sign-in says so on the page the reader lands back on.
           ;; The two ways to be refused -- no such address, wrong password --
           ;; are answered with the same sentence, so the form cannot be used
           ;; to ask which addresses have accounts here.
-          (if (nil? u)
+          (if (not u)
             (redirect-to rc
                          (string->uri (format #f
                                               "~a/login?login_failed=true~a"
@@ -57,9 +69,9 @@
                                                                     "that email and password do not match an account")
                                                             #:duration-millis 8000)))
                          #:status 302)
-            (let* ((user (car u))
-                   (stored-hash (assoc-ref user "password"))
-                   (stored-salt (assoc-ref user "salt"))
+            (let* ((user u)
+                   (stored-hash (assq-ref user 'password))
+                   (stored-salt (assq-ref user 'salt))
                    (password-ok? (verify-password password
                                                   #:hash stored-hash
                                                   #:salt stored-salt)))
@@ -75,12 +87,11 @@
                                                                 #:duration-millis
                                                                 8000)))
                              #:status 302)
-                (let* ((user-identifier (assoc-ref user "identifier"))
+                (let* ((user-identifier (assq-ref user 'identifier))
                        ;; The permissions column decides what this session
                        ;; may do, so it is read as data -- never evaluated.
-                       (permissions (permissions-from-column (assoc-ref
-                                                              user
-                                                              "permissions")))
+                       (permissions (permissions-from-column (assq-ref user
+                                                               'permissions)))
                        ;; A password still stored the old way proves the
                        ;; user knows it, which is the moment to replace it
                        ;; with one derived by a KDF.  Nobody is asked to
@@ -99,11 +110,11 @@
                        (get-owner-details (lambda ()
                                             `((id unquote user-identifier)
                                               (email unquote
-                                                     (assoc-ref user
-                                                                "email"))
+                                                     (assq-ref user
+                                                               'email))
                                               (name unquote
-                                                    (assoc-ref user
-                                                               "username"))
+                                                    (assq-ref user
+                                                              'username))
                                               (permissions unquote
                                                            permissions))))
                        (t (generate-token #:encryption-key encryption-key

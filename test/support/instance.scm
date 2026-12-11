@@ -52,8 +52,8 @@
   #:export (<instance> instance? new-instance instance-directory
                        instance-database instance-conf instance-port
                        instance-log migrate! start! stop! delete!
-                       answer wait-until-serving! call-with-database
-                       call-with-serving-instance))
+                       answer post-answer wait-until-serving!
+                       call-with-database call-with-serving-instance))
 
 (define-record-type <instance>
   (make-instance directory database conf port log pid)
@@ -217,6 +217,25 @@ making the request at all."
                          (http-get (format #f "http://127.0.0.1:~a~a"
                                            (instance-port instance)
                                            path))))
+             (cons (response-code response) (body-as-string body))))
+         (lambda args #f)))
+
+;; A form is submitted, not fetched, so a spec that asks what a reader gets
+;; back from one posts the body a browser posts.  The body is the bytes a form
+;; would send, url-encoded, and the answer is read the same way `answer' reads
+;; a page: a status that is not 2xx is still an answer.
+(define (post-answer instance path body)
+  "Return `(CODE . BODY)' for BODY posted to PATH, or #f when the instance
+cannot be reached at all."
+  (catch #t
+         (lambda ()
+           (let-values (((response body)
+                         (http-post (format #f "http://127.0.0.1:~a~a"
+                                            (instance-port instance)
+                                            path)
+                                    #:body body
+                                    #:headers '((content-type
+                                                 . (application/x-www-form-urlencoded))))))
              (cons (response-code response) (body-as-string body))))
          (lambda args #f)))
 

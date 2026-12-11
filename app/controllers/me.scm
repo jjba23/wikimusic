@@ -26,6 +26,28 @@
   (bewaking bewaking)
   (bewaking password))
 
+;; A row is read through the project's own repository, and not through the
+;; framework's model: a model query hands its values to the driver as
+;; parameters, and this deployment's driver has no bind step for them (see
+;; `trim-dbi-autoload' in `manifest.scm').
+(define (string-keyed row)
+  "Return ROW with its column names as strings, or #f.
+
+A repository row names its columns with symbols and spells `created_at' with
+a hyphen; the user pages and the invitation writer read a user by the column
+names the table itself uses, so a row is converted once here instead of in
+each of them."
+  (and row
+    (map (lambda (column)
+           (cons (symbol->string (car column)) (cdr column))) row)))
+
+(define (session-user rc t)
+  "Return the row of the user the session payload T names, or #f."
+  (let ((identifier (and t (assoc-ref t 'owner-id))))
+    (and identifier
+      (string-keyed (get-user-by-id (make-sqlite-user-repository rc)
+                                    identifier)))))
+
 (get "/me"
      #:mime 'xml
      #:i18n '(cookie "lang")
@@ -35,16 +57,13 @@
                                                         "x-bewaking-wikimusic")
                                 #:encryption-key encryption-key
                                 #:signing-key signing-key))
-              (user ($users 'get
-                            #:ret 'top
-                            #:condition (where #:identifier (assoc-ref t
-                                                                       'owner-id)))))
+              (user (session-user rc t)))
 
          (catch #t
                 (lambda ()
                   (response-emit (:mime rc
                                         (me-page (:i18n rc)
-                                                 #:user (car user)
+                                                 #:user user
                                                  #:token t
                                                  #:is-logged-in (:cookies-value
                                                                  rc
@@ -68,13 +87,9 @@
                                                           "x-bewaking-wikimusic")
                                   #:encryption-key encryption-key
                                   #:signing-key signing-key))
-                (user ($users 'get
-                              #:ret 'top
-                              #:condition (where #:identifier (assoc-ref t
-                                                                         'owner-id))))
-                (users ($users 'get
-                               #:ret 'all
-                               #:order-by '(username asc))))
+                (user (session-user rc t))
+                (users (map string-keyed
+                          (get-users (make-sqlite-user-repository rc)))))
            (response-emit (:mime rc
                                  (users-page (:i18n rc)
                                              #:users users)))))
@@ -95,13 +110,9 @@
                                                           "x-bewaking-wikimusic")
                                   #:encryption-key encryption-key
                                   #:signing-key signing-key))
-                (user ($users 'get
-                              #:ret 'top
-                              #:condition (where #:identifier (assoc-ref t
-                                                                         'owner-id))))
-                (users ($users 'get
-                               #:ret 'all
-                               #:order-by '(username asc))))
+                (user (session-user rc t))
+                (users (map string-keyed
+                          (get-users (make-sqlite-user-repository rc)))))
            (response-emit (:mime rc
                                  (new-user-page (:i18n rc))))))
 
@@ -117,10 +128,9 @@
      #:cookies #t
      (lambda (rc)
        (define (go-to-edit-user)
-         (let* ((user (car ($users 'get
-                                   #:ret 'top
-                                   #:condition (where #:identifier (params rc
-                                                                           "identifier"))))))
+         (let* ((user (string-keyed
+                       (get-user-by-id (make-sqlite-user-repository rc)
+                                       (params rc "identifier")))))
            (response-emit (:mime rc
                                  (edit-user-page (:i18n rc) user)))))
 
@@ -171,9 +181,9 @@
                           (email unquote email)
                           (permissions unquote
                                        (format #f "`~s" permissions)))))
-                 (u ($users 'get
-                            #:ret 'top
-                            #:condition (where #:identifier new-id))))
+                 (u (string-keyed
+                       (get-user-by-id (make-sqlite-user-repository rc)
+                                       new-id))))
             ;; The account exists either way; what the administrator is told
             ;; about is the invitation, because that is the part that can
             ;; fail without them being able to see it.  An account whose
@@ -289,11 +299,10 @@
                          (assoc-ref sealed-payload
                                     'user)))
               (user (and user-id
-                      ($users 'get
-                              #:ret 'top
-                              #:condition (where #:identifier user-id))))
-              (email (and (not (nil? user))
-                       (assoc-ref (car user) "email"))))
+                      (string-keyed
+                       (get-user-by-id (make-sqlite-user-repository rc)
+                                       user-id))))
+              (email (and user (assoc-ref user "email"))))
          (if (not email)
            (redirect-to rc
                         (string->uri (format #f
@@ -569,7 +578,7 @@ operator has to be able to find out, and nothing else can tell them."
 Answer whether the mail was queued, so a caller that can tell somebody -- an
 administrator who has just made the account, and who alone knows both that it
 exists and that a mail was expected -- can say that it was not."
-  (let* ((user-identifier (assoc-ref (car u) "identifier"))
+  (let* ((user-identifier (assoc-ref u "identifier"))
          ;; The reset link is a sealed object rather than a row: bewaking
          ;; encrypts and authenticates the little payload below, records when it
          ;; was sealed and when it expires in the envelope's own header, and
@@ -586,7 +595,7 @@ exists and that a mail was expected -- can say that it was not."
          (mail-payload `((task-type . send-email) (template . password-reset)
                          (template-vars (system-name . Wikimusic)
                                         (user unquote
-                                              (assoc-ref (car u) "email"))
+                                              (assoc-ref u "email"))
                                         (reset-link unquote
                                                     (format #f
                                                             "~a/password/reset/token/~a"
@@ -600,7 +609,7 @@ exists and that a mail was expected -- can say that it was not."
                          (sender-address unquote
                                          (mail-sender-address))
                          (subject . "Wikimusic - Password Reset")
-                         (recipients . #(((name unquote (assoc-ref (car u) "username")) (address unquote (assoc-ref (car u) "email"))))))))
+                         (recipients . #(((name unquote (assoc-ref u "username")) (address unquote (assoc-ref u "email"))))))))
     (send-to-pingwing #:body mail-payload)))
 
 (post "/password/reset"
@@ -617,15 +626,20 @@ exists and that a mail was expected -- can say that it was not."
                                  #f))
                (body (body-alist rc))
                (email (assoc-ref body "email"))
+               ;; The account is read through the project's own repository:
+               ;; a model query would hand the value to the driver as a
+               ;; parameter, and this deployment's driver cannot bind one.
                (u (if (not email)
-                    ($users 'get
-                            #:ret 'top
-                            #:condition (where #:identifier (assoc-ref
-                                                             existing-token
-                                                             'owner-id)))
-                    ($users 'get
-                            #:ret 'top
-                            #:condition (where #:email email)))))
+                    (and existing-token
+                         (string-keyed
+                          (get-user-by-id (make-sqlite-user-repository rc)
+                                          (assoc-ref existing-token
+                                                     'owner-id))))
+                    (and (string? email)
+                         (not (string=? email ""))
+                         (string-keyed
+                           (get-user-by-email (make-sqlite-user-repository rc)
+                                              email))))))
           ;; An address that is not on file is answered exactly like one that
           ;; is: the same redirect, and no mail.  Asking for a reset used to
           ;; raise here -- `car' of an empty result -- which turned a typo in

@@ -83,6 +83,39 @@
       (assert-false (shows? "/no-such-page" (error-headline 500))
         #:name "and not the one it writes for a failure"))))
 
+;;; A submission, not a page.  Every route that takes a form reads its fields
+;;; through `body-alist', and that guard is where this project twice answered
+;;; 500 to a submission it should have read: the parser it named is not the one
+;;; the framework ships, and the parser's own answer is a list per field, which
+;;; `assoc-ref' answers as a one-element list rather than as the text.  What is
+;;; asserted here is the shape a reader sees from outside: an answer that is a
+;;; redirect, and never the page for a failure.
+(define (status-of-post path body)
+  (and=> (post-answer (current-instance) path body) car))
+
+(define submissions-suite
+  (suite "What a submitted form is answered with"
+    (test "a sign-in for an account that does not exist is a refusal"
+      (assert-equal #:name "the reader is sent back to the sign-in page"
+        #:expect 302
+        #:got (status-of-post "/login"
+                              "email=nobody%40example.org&password=wrongwrong")))
+
+    (test "a submitted form answers instead of failing"
+      ;; The locale is a preference with no account behind it: the route reads
+      ;; one field, answers with the page the reader came from, and touches no
+      ;; permission.
+      (assert-equal #:name "the locale preference answers a redirect"
+        #:expect 302
+        #:got (status-of-post "/preferences/locale" "locale=en"))
+
+      ;; A song submission is a write behind a session; a reader with no
+      ;; session is sent to sign in.  Either answer is a route that read its
+      ;; body, and the one it must not be is the page for a failure.
+      (assert-equal #:name "a write without a session is a redirect, not a failure"
+        #:expect 302
+        #:got (status-of-post "/songs/new" "display-name=a+song")))))
+
 ;;; The generated REST API answers from the same pool, through the generated
 ;;; code rather than a controller, so it is the other half of the integration:
 ;;; a driver that cannot read rows breaks the pages and the API in one go.
@@ -101,4 +134,5 @@
   (call-with-serving-instance
    (lambda (instance)
      (parameterize ((current-instance instance))
-       (veritas-run pages-suite status-pages-suite api-suite)))))
+       (veritas-run pages-suite submissions-suite status-pages-suite
+                    api-suite)))))

@@ -13,6 +13,8 @@
   #:use-module (ice-9 i18n)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 string-fun)
+  ;; The permissions column is read as data, never evaluated.
+  #:use-module (wikimusic auth)
   #:export (me-page users-page reset-password-page new-user-page
                     edit-user-page))
 
@@ -308,7 +310,7 @@
                                                              (not (nil?
                                                                    (member
                                                                     p
-                                                                    (eval-string
+                                                                    (permissions-from-column
                                                                      (assoc-ref
                                                                       u
                                                                       "permissions")))))))

@@ -25,6 +25,8 @@
   (kracht prelude)
   (app models song_artists)
   (app models song_genres)
+  (wikimusic sqlite genre)
+  (wikimusic domain genre)
   (app views song-view)
   (app views song-edit)
   (app views song-content-view)
@@ -61,15 +63,10 @@
                  ;; Editing is a write to a row someone owns, so the row is
                  ;; read first: its creator decides whether this session may
                  ;; change it (see `guard-owner').
-                 (row (entity-or-404 (car ($songs 'get
-                                                  #:condition (where
-                                                               #:identifier
-                                                               (params
-                                                                rc
-                                                                "uuid"))))
+                 (row (entity-or-404 (car (get-song-by-id (make-sqlite-song-repository rc) (params rc "uuid")))
                                      "song"
                                      (params rc "uuid")))
-                 (created-by (assoc-ref row "created_by")))
+                 (created-by (assq-ref row 'created-by)))
             (when (guard-owner #:rc rc
                                #:created-by created-by)
               (sql-execute! rc
@@ -305,7 +302,7 @@
                (song-identifier unquote (params rc "uuid"))
                (created-by unquote user-identifier)
                (visibility-status . 0)
-               (content-url unquote (uri-encode (assoc-ref body "content-url")))
+               (content-url unquote (uri-encode (assoc-ref-or-empty-str body "content-url")))
                (content-caption unquote (assoc-ref body "content-caption"))
                (order-value unquote (assoc-ref body "order-value"))
                (created-at unquote (current-time))))
@@ -335,11 +332,7 @@
                  (new-uuid (generate-string-uuid))
                  (user-identifier (assoc-ref t
                                              'owner-id))
-                 (artist ($artists 'get
-                                   #:ret 'top
-                                   #:condition (where #:identifier (assoc-ref
-                                                                    body
-                                                                    "artist-identifier")))))
+                 (artist (get-artist-by-id (make-sqlite-artist-repository rc) (assoc-ref body "artist-identifier"))))
             (when (not (nil? artist))
               (sql-execute! rc
                             (sql-insert 'song_artists
@@ -380,11 +373,7 @@
                  (new-uuid (generate-string-uuid))
                  (user-identifier (assoc-ref t
                                              'owner-id))
-                 (genre ($genres 'get
-                                 #:ret 'top
-                                 #:condition (where #:identifier (assoc-ref
-                                                                  body
-                                                                  "genre-identifier")))))
+                 (genre (get-genre-by-id (make-sqlite-genre-repository rc) (assoc-ref body "genre-identifier"))))
             (when (not (nil? genre))
               (sql-execute! rc
                             (sql-insert 'song_genres
@@ -436,7 +425,7 @@
                                     (assoc-ref body "music-creation-date"))
                (album-name unquote (assoc-ref body "album-name"))
                (album-info-link unquote
-                                (uri-encode (assoc-ref body
+                                (uri-encode (assoc-ref-or-empty-str body
                                                        "album-info-link")))
                (description unquote (assoc-ref body "description"))
                (created-by unquote user-identifier)
@@ -459,19 +448,17 @@
          (uuid (params rc "uuid"))
          (user-identifier (assoc-ref t
                                      'owner-id))
-         (rec (car ($songs 'get
-                           #:condition (where #:identifier uuid))))
+         (rec (get-song-by-id (make-sqlite-song-repository rc) uuid))
          (new-uuid (generate-string-uuid))
          (ex-op (filter (lambda (o)
                           (equal? user-identifier
-                                  (assoc-ref o "created_by")))
-                        ($song_opinions 'get
-                                        #:condition (where #:song_identifier
-                                                           uuid)))))
+                                  (assq-ref o 'created-by)))
+                        (get-opinions-by-entity-ids (make-sqlite-opinion-repository rc)
+                        'song (list uuid)))))
     (if (not (nil? ex-op))
       (delete-opinion-by-id (make-sqlite-opinion-repository rc)
                             'song
-                            (assoc-ref (car ex-op) "identifier")))
+                            (assq-ref (car ex-op) 'identifier)))
     (insert-opinion
                     (make-sqlite-opinion-repository rc)
                     'song
@@ -773,13 +760,13 @@
              'song
              `((identifier unquote new-uuid)
                (song-identifier unquote (params rc "uuid"))
-               (wikipedia-url unquote (uri-encode (assoc-ref body
+               (wikipedia-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                              "wikipedia-url")))
-               (soundcloud-url unquote (uri-encode (assoc-ref body
+               (soundcloud-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                               "soundcloud-url")))
-               (youtube-url unquote (uri-encode (assoc-ref body
+               (youtube-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                            "youtube-url")))
-               (spotify-url unquote (uri-encode (assoc-ref body
+               (spotify-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                            "spotify-url")))
                (created-by unquote user-identifier)
                (created-at unquote (current-time))))

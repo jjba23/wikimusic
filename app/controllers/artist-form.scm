@@ -54,15 +54,10 @@
                  ;; Editing writes to a row someone owns, so the row is read
                  ;; first: its creator decides whether this session may change
                  ;; it (see `guard-owner').
-                 (row (entity-or-404 (car ($artists 'get
-                                                    #:condition (where
-                                                                 #:identifier
-                                                                 (params
-                                                                  rc
-                                                                  "uuid"))))
+                 (row (entity-or-404 (car (get-artist-by-id (make-sqlite-artist-repository rc) (params rc "uuid")))
                                      "artist"
                                      (params rc "uuid")))
-                 (created-by (assoc-ref row "created_by")))
+                 (created-by (assq-ref row 'created-by)))
             (when (guard-owner #:rc rc
                                #:created-by created-by)
               (sql-execute! rc
@@ -217,7 +212,7 @@
                (artist-identifier unquote (params rc "uuid"))
                (created-by unquote user-identifier)
                (visibility-status . 0)
-               (content-url unquote (uri-encode (assoc-ref body "content-url")))
+               (content-url unquote (uri-encode (assoc-ref-or-empty-str body "content-url")))
                (content-caption unquote (assoc-ref body "content-caption"))
                (order-value unquote (assoc-ref body "order-value"))
                (created-at unquote (current-time))))
@@ -272,20 +267,17 @@
          (uuid (params rc "uuid"))
          (user-identifier (assoc-ref t
                                      'owner-id))
-         (rec (car ($artists 'get
-                             #:condition (where #:identifier uuid))))
+         (rec (car (get-artist-by-id (make-sqlite-artist-repository rc) uuid)))
          (new-uuid (generate-string-uuid))
          (ex-op (filter (lambda (o)
                           (equal? user-identifier
-                                  (assoc-ref o "created_by")))
-                        ($artist_opinions 'get
-                                          #:condition (where
-                                                       #:artist_identifier
-                                                       uuid)))))
+                                  (assq-ref o 'created-by)))
+                        (get-opinions-by-entity-ids (make-sqlite-opinion-repository rc)
+                        'artist (list uuid)))))
     (if (not (nil? ex-op))
       (delete-opinion-by-id (make-sqlite-opinion-repository rc)
                               'artist
-                              (assoc-ref (car ex-op) "identifier")))
+                              (assq-ref (car ex-op) 'identifier)))
     (insert-opinion
                       (make-sqlite-opinion-repository rc)
                       'artist
