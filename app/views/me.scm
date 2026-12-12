@@ -18,92 +18,120 @@
   #:export (me-page users-page reset-password-page new-user-page
                     edit-user-page))
 
+;;; ====== A permission, drawn ======
+;;;
+;;; An account's grants are text the site stores as Scheme data, and both pages
+;;; that show them -- the account a reader is signed in as, and the list an
+;;; administrator manages -- draw each one as the chip that names it.
+
+(define (permission-chip p)
+  "Return P, a permission, as the chip that names it."
+  `(li (@ (class "wm-chip"))
+       ,(format #f "~a" p)))
+
+;;; ====== The account a reader is signed in as ======
+;;;
+;;; The page says who the account is and what it may do, and then only the two
+;;; things that are its business to act on: what the session was signed in with,
+;;; when that disagrees with the account, and when the session lapses.  It used
+;;; to print the permissions column and the session's answer as the two Scheme
+;;; datums they are, labelled with where each is kept, which is a page for the
+;;; person who wrote the column rather than for the person reading it.
+
+(define (same-permissions? account session)
+  "Return #t when ACCOUNT and SESSION name the same grants, in whatever order.
+
+A session carries the grants it was signed in with, and the account's column
+carries what it holds now; the two are the same answer when they name the same
+permission, which the order they are written in does not change."
+  (let loop ((rest account))
+    (cond ((null? rest) (= (length account) (length session)))
+          ((memq (car rest) session) (loop (cdr rest)))
+          (else #f))))
+
 (define* (me-page G_
                   #:key is-logged-in token user)
-
-  (let* ((user-details `((div (@ (class ,(mk-class '(py-8 px-4 max-w-prose))))
-                              ,(wm-page-heading "dark:text-stone-300 font-light font-sans hg-leading-display text-3xl text-onyx-300" (format #f "~a <~a>"
-                                                                                                                                             (assoc-ref user "username")
-                                                                                                                                             (assoc-ref user "email")))
-                              (div (@ (class ,(mk-class '(flex flex-row
-                                                               flex-wrap
-                                                               gap-2
-                                                               items-center
-                                                               justify-start
-                                                               my-4))))
-                                   ,(em (G_ "my unique id:"))
-                                   ,(mono (assoc-ref user "identifier")
-                                          #:size '(text-xs)))
-                              (div (@ (class ,(mk-class '(flex flex-row
-                                                               flex-wrap
-                                                               gap-2
-                                                               items-center
-                                                               justify-start
-                                                               my-4))))
-                                   ,(em (G_ "my permissions (in database):"))
-                                   ,(pre (assoc-ref user "permissions")
-                                         #:size '(text-xs)))
-                              (div (@ (class ,(mk-class '(flex flex-row
-                                                               flex-wrap
-                                                               gap-2
-                                                               items-center
-                                                               justify-start
-                                                               my-4))))
-                                   ,(em (G_
-                                         "current session permissions (in token):"))
-                                   ,(pre (format #f "~s"
-                                                 (assoc-ref token
-                                                            'owner-permissions))
-                                         #:size '(text-xs)))
-                              (div (@ (class ,(mk-class '(max-w-prose))))
-                                   ,(em (G_
-                                         "tip: if your session permissions don't match the DB consider logging out and logging in again"))))))
-         (has-modify-permissions (member 'wikimusic:modify-permissions
-                                         (assoc-ref token
-                                                    'owner-permissions)))
-         (session-duration `((div (@ (class ,(mk-class '(py-8 px-4))))
-                                  ,(em (format #f "~a: ~a"
-                                               (G_ "logged in until")
-                                               (strftime "%c"
-                                                         (localtime (assoc-ref
-                                                                     token
-                                                                     'token-expires-at)))))))))
+  (let* ((identifier (assoc-ref user "identifier"))
+         (email (assoc-ref user "email"))
+         (account (permissions-from-column (assoc-ref user "permissions")))
+         (session (or (assoc-ref token 'owner-permissions) '())))
     (html-template G_
                    #:title "Your account · WikiMusic"
                    #:robots "noindex, nofollow"
                    #:is-logged-in is-logged-in
-                   #:body `((div (@ (class ,(mk-class '())))
-                                 (div (@ (class ,(mk-class '(flex flex-col
-                                                                  gap-6))))
-                                      ,user-details
-                                      ,session-duration)
-                                 (div (@ (class ,(mk-class '(py-6 flex
-                                                                  flex-row
-                                                                  flex-wrap
-                                                                  gap-6))))
-                                      ,(if has-modify-permissions
-                                         `((a (@ (href "/users/manage"))
-                                              ,(icon-button #:icon 'user-switch
-                                                            #:content (G_
-                                                                       "go to user management"))))
-                                         '())
-                                      (a (@ (href "/articles/new"))
-                                         ,(icon-button #:icon 'article
-                                                       #:content (G_ "write an article")))
-                                      (a (@ (href "/logout"))
-                                         ,(icon-button #:icon 'sign-out
-                                                       #:content (G_ "logout")))
-
-                                      (form (@ (action "/password/reset")
-                                               (method POST))
-                                            ,(icon-button #:icon 'password
-                                                          #:type 'submit
-                                                          #:content (G_
-                                                                     "reset password")))
-
-                                      (a (@ (href "/login"))
-                                         ,(icon-button #:icon 'sign-in
-                                                       #:content (G_ "login")))))))))
+                   #:body `((div (@ (class "wm-list"))
+                                 (div (@ (class "wm-list-head"))
+                                      ,(wm-page-heading "wm-list-title"
+                                                        (assoc-ref user
+                                                                   "username"))
+                                      (div (@ (class "wm-list-tools"))
+                                           (p (@ (class "wm-account-mail"))
+                                              (a (@ (href ,(format #f
+                                                                   "mailto:~a"
+                                                                   email)))
+                                                 ,email))))
+                                 (article (@ (class "wm-account"))
+                                          (dl (@ (class "wm-facts"))
+                                              (div (@ (class "wm-fact"))
+                                                   (dt ,(G_ "id"))
+                                                   (dd (@ (class "wm-account-id"))
+                                                       ,identifier))
+                                              (div (@ (class "wm-fact"))
+                                                   (dt ,(G_ "permissions"))
+                                                   (dd (ul (@ (class "wm-chips"))
+                                                           ,@(if (null? account)
+                                                               '((li (@ (class
+                                                                         "wm-account-none"))
+                                                                     "—"))
+                                                               (map permission-chip
+                                                                    account))))))
+                                          (p (@ (class "wm-account-note"))
+                                             ,(format #f
+                                                      "~a: ~a"
+                                                      (G_ "logged in until")
+                                                      (strftime "%c"
+                                                                (localtime
+                                                                 (assoc-ref
+                                                                  token
+                                                                  'token-expires-at)))))
+                                          ;; A session holds the grants it was
+                                          ;; signed in with, so one that was
+                                          ;; given something afterwards reads
+                                          ;; as its old self until it signs in
+                                          ;; again.  That is worth a sentence
+                                          ;; and nothing more: it is not an
+                                          ;; error, and it fixes itself.
+                                          ,@(if (same-permissions? account
+                                                                   session)
+                                              '()
+                                              `((p (@ (role "status")
+                                                      (class ,(mk-class '(text-persia-pink-900
+                                                                          dark:text-persia-pink-300))))
+                                                   ,(G_
+                                                     "this session was signed in with different permissions than your account holds now; log out and log in again to pick them up"))))
+                                          (div (@ (class "wm-account-actions"))
+                                               ,@(if (memq 'wikimusic:modify-permissions
+                                                           session)
+                                                   `((a (@ (href
+                                                            "/users/manage")
+                                                           (class
+                                                            "wm-button-quiet"))
+                                                         ,(G_
+                                                           "go to user management")))
+                                                   '())
+                                               (a (@ (href "/articles/new")
+                                                     (class "wm-button-quiet"))
+                                                  ,(G_ "write an article"))
+                                               (form (@ (action
+                                                         "/password/reset")
+                                                        (method POST))
+                                                     (button (@ (type "submit")
+                                                                (class "wm-button-quiet"))
+                                                             ,(G_
+                                                               "reset password")))
+                                               (a (@ (href "/logout")
+                                                     (class "wm-button-quiet"))
+                                                  ,(G_ "logout")))))))))
 
 ;;; ====== The list of accounts ======
 ;;;
@@ -112,11 +140,6 @@
 ;;; permissions are read out of the column with the project's own reader and
 ;;; drawn one chip each -- the page used to print the column itself, which put a
 ;;; Scheme datum in front of the person who came to change an account.
-
-(define (permission-chip p)
-  "Return P, a permission, as the chip that names it."
-  `(li (@ (class "wm-chip"))
-       ,(format #f "~a" p)))
 
 (define* (render-user G_ u)
   "Return U, an account row, as the card the list of accounts is made of."

@@ -1768,8 +1768,12 @@ not run the width of a desk. */
   transform: translateY(-1px);
 }
 
+/* The quiet button is drawn as a button as well as an anchor, so the face the
+   platform paints behind one is cleared: what is left is the outline, which is
+   the whole of what a quiet control is. */
 .wm-button-quiet {
   border-color: var(--wm-line-strong);
+  background-color: transparent;
   color: var(--wm-text);
 }
 
@@ -2623,6 +2627,14 @@ not run the width of a desk. */
   font-family: 'JuliaMono', ui-monospace, 'SFMono-Regular', monospace;
   font-size: 0.72rem;
   overflow-wrap: anywhere;
+}
+
+/* A line the card carries without being a fact: when a session lapses, and the
+   one that says the session is holding an older answer than the account. */
+.wm-account-note {
+  margin: 0;
+  color: var(--wm-muted);
+  font-size: 0.92rem;
 }
 
 .wm-account-none {

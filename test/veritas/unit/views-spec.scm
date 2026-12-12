@@ -1088,6 +1088,80 @@ The rows are the ones the controller hands the view: string-keyed, which is what
         (assert-true (and (string-contains html "return confirm(") #t)
           #:name "which asks first")))))
 
+;;; ====== The page an account reads about itself ======
+;;;
+;;; `/me` was the two permission lists printed as the Scheme datums they are
+;;; stored as -- one labelled "in database" and one "in token" -- with a tip
+;;; about signing in again that was shown whether or not the two agreed.  What a
+;;; reader is owed is what the account may do, and the one sentence that matters
+;;; when this browser is holding an older answer than the site has.
+
+(define* (account-page-html #:key (session '(wikimusic:song-create
+                                             wikimusic:artist-create)))
+  "Return the page an account reads about itself, as HTML.
+
+SESSION is what the session the browser holds was signed in with; the account's
+own column is the two creates and nothing else."
+  (render (me-page G_
+                   #:is-logged-in #t
+                   #:user `(("identifier" . "8f14e45f-ceea-467a-9f37-8a1d1b1f1c1a")
+                            ("username" . "Joe")
+                            ("email" . "joe@example.org")
+                            ("permissions" . ,(permissions->column
+                                               '(wikimusic:song-create
+                                                 wikimusic:artist-create))))
+                   #:token `((owner-id . "8f14e45f-ceea-467a-9f37-8a1d1b1f1c1a")
+                             (owner-permissions . ,session)
+                             (token-expires-at . 1794044768)))))
+
+(define account-suite
+  (suite "The page an account reads about itself"
+    (test "what the account may do is named, not read off the column"
+      (let ((html (account-page-html)))
+        (assert-false (string-contains html "in database")
+          #:name "no label says where a column is kept")
+        (assert-false (string-contains html "in token")
+          #:name "nor where a session is")
+        (assert-true (and (string-contains html "wm-chip") #t)
+          #:name "the grants are chips")
+        (assert-true (and (string-contains html "wikimusic:song-create") #t)
+          #:name "each naming the permission it is")
+        (assert-false (string-contains html "(wikimusic:")
+          #:name "and not the list they were stored in")))
+
+    (test "a session holding what the account holds is told nothing"
+      (assert-false (string-contains (account-page-html)
+                                     "log out and log in again")
+        #:name "no advice to sign in again"))
+
+    (test "a session holding an older answer is told to sign in again"
+      (let ((html (account-page-html #:session '(wikimusic:song-create))))
+        (assert-true (and (string-contains html "log out and log in again") #t)
+          #:name "the one sentence that matters")))
+
+    (test "the page offers the way out, the way in again, and what the account can do"
+      (let ((html (account-page-html)))
+        (assert-true (and (string-contains html "href=\"/logout\"") #t)
+          #:name "the way out")
+        (assert-true (and (string-contains html "action=\"/password/reset\"") #t)
+          #:name "the way to a new password")
+        (assert-true (and (string-contains html "href=\"/articles/new\"") #t)
+          #:name "and the way to write one"))
+      (assert-false (string-contains (account-page-html) "href=\"/login\"")
+        #:name "a signed-in reader is not offered the sign-in page"))
+
+    (test "only an account that may manage users is offered the way there"
+      (assert-false (string-contains (account-page-html) "href=\"/users/manage\"")
+        #:name "no way from an account that may not")
+      (assert-true (and (string-contains
+                         (account-page-html #:session
+                                            '(wikimusic:song-create
+                                              wikimusic:artist-create
+                                              wikimusic:modify-permissions))
+                         "href=\"/users/manage\"")
+                       #t)
+        #:name "and the way from one that may"))))
+
 (define (spec)
   (veritas-run locale-suite
     ascii-suite
@@ -1102,4 +1176,5 @@ The rows are the ones the controller hands the view: string-keyed, which is what
     chord-suite
     menu-suite
     editing-suite
-    accounts-suite))
+    accounts-suite
+    account-suite))
