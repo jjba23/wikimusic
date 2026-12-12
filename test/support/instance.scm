@@ -279,18 +279,33 @@ COOKIE is the line a browser would send, for a spec that has signed in."
 ;; uses, against the instance's own database: a signed-in reader is what these
 ;; cases are about, and a registration would wait on a mail the suite does not
 ;; serve (see `registration-spec.scm' for the flow that is about registering).
+;; A statement the database refuses raises rather than answering as if it had
+;; run: the instance specs write #f as the proof that a refused request wrote
+;; nothing, and a locked database, or a statement with a typo in it, must not
+;; pass as that proof.  The child's own message is on the terminal, next to the
+;; statement the error names, which is the pair a failing case is read as.
+(define (refused! statement status)
+  "Raise unless STATUS is a `sqlite3' child that exited zero, naming
+STATEMENT."
+  (unless (zero? status)
+    (error "the database refused a statement" statement status)))
+
 (define (sql! instance statement)
-  "Run STATEMENT against INSTANCE's database, and answer whether it was
-accepted."
-  (zero? (system* "sqlite3" (instance-database instance) statement)))
+  "Run STATEMENT against INSTANCE's database, and answer #t when it was
+accepted; a statement the database refused raises."
+  (refused! statement
+            (system* "sqlite3" (instance-database instance) statement))
+  #t)
 
 (define (sql-output instance statement)
-  "Return the first line STATEMENT answers for INSTANCE's database, or #f."
-  (let ((port (open-pipe* OPEN_READ "sqlite3" (instance-database instance)
-                          statement)))
-    (let ((line (read-line port)))
-      (close-pipe port)
-      (if (eof-object? line) #f line))))
+  "Return the first line STATEMENT answers for INSTANCE's database, or #f when
+it matched no row; a statement the database refused raises."
+  (let* ((port (open-pipe* OPEN_READ "sqlite3" (instance-database instance)
+                           statement))
+         (line (read-line port))
+         (status (close-pipe port)))
+    (refused! statement status)
+    (if (eof-object? line) #f line)))
 
 (define (post-answer instance path body)
   "Return `(CODE . BODY)' for BODY posted to PATH, or #f when the instance
