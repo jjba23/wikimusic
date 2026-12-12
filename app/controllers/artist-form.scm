@@ -43,7 +43,7 @@
                  ;; Editing writes to a row someone owns, so the row is read
                  ;; first: its creator decides whether this session may change
                  ;; it (see `guard-owner').
-                 (row (entity-or-404 (car (get-artist-by-id (make-sqlite-artist-repository rc) (params rc "uuid")))
+                 (row (entity-or-404 (get-artist-by-id (make-sqlite-artist-repository rc) (params rc "uuid"))
                                      "artist"
                                      (params rc "uuid")))
                  (created-by (assq-ref row 'created-by)))
@@ -186,6 +186,11 @@
       (lambda (rc)
         (define (do-new-artwork)
           (let* ((G_ (:i18n rc))
+                 ;; The artwork is a row on the artist's page, so the page is
+                 ;; read first: its maker decides (see `guard-owner').
+                 (row (entity-or-404 (get-artist-by-id (make-sqlite-artist-repository rc)
+                                                       (params rc "uuid"))
+                                     "artist" (params rc "uuid")))
                  (t (decrypt-token #:token (:cookies-value rc
                                                            "x-bewaking-wikimusic")
                                    #:encryption-key encryption-key
@@ -194,9 +199,11 @@
                  (new-uuid (generate-string-uuid))
                  (user-identifier (assoc-ref t
                                              'owner-id)))
-            (insert-artwork
-             (make-sqlite-artwork-repository rc)
-             'artist
+            (when (guard-owner #:rc rc
+                               #:created-by (assq-ref row 'created-by))
+             (insert-artwork
+              (make-sqlite-artwork-repository rc)
+              'artist
              `((identifier unquote new-uuid)
                (artist-identifier unquote (params rc "uuid"))
                (created-by unquote user-identifier)
@@ -204,7 +211,7 @@
                (content-url unquote (uri-encode (assoc-ref-or-empty-str body "content-url")))
                (content-caption unquote (assoc-ref body "content-caption"))
                (order-value unquote (assoc-ref body "order-value"))
-               (created-at unquote (current-time))))
+               (created-at unquote (current-time)))))
 
             (redirect-to rc
                          (string->uri (format #f "~a/artists/uuid/~a/edit"
@@ -256,7 +263,6 @@
          (uuid (params rc "uuid"))
          (user-identifier (assoc-ref t
                                      'owner-id))
-         (rec (car (get-artist-by-id (make-sqlite-artist-repository rc) uuid)))
          (new-uuid (generate-string-uuid))
          (ex-op (filter (lambda (o)
                           (equal? user-identifier
@@ -405,6 +411,11 @@
       (lambda (rc)
         (define (do-new-external-sources)
           (let* ((G_ (:i18n rc))
+                 ;; The links are a row on the artist's page, so the page is
+                 ;; read first: its maker decides (see `guard-owner').
+                 (row (entity-or-404 (get-artist-by-id (make-sqlite-artist-repository rc)
+                                                       (params rc "uuid"))
+                                     "artist" (params rc "uuid")))
                  (t (decrypt-token #:token (:cookies-value rc
                                                            "x-bewaking-wikimusic")
                                    #:encryption-key encryption-key
@@ -413,9 +424,11 @@
                  (new-uuid (generate-string-uuid))
                  (user-identifier (assoc-ref t
                                              'owner-id)))
-            (insert-external-source
-             (make-sqlite-external-source-repository rc)
-             'artist
+            (when (guard-owner #:rc rc
+                               #:created-by (assq-ref row 'created-by))
+             (insert-external-source
+              (make-sqlite-external-source-repository rc)
+              'artist
              `((identifier unquote new-uuid)
                (artist-identifier unquote (params rc "uuid"))
                (wikipedia-url unquote
@@ -431,7 +444,7 @@
                             (uri-encode (assoc-ref-or-empty-str
                                          body "spotify-url")))
                (created-by unquote user-identifier)
-               (created-at unquote (current-time))))
+               (created-at unquote (current-time)))))
 
             (redirect-to rc
                          (string->uri (format #f

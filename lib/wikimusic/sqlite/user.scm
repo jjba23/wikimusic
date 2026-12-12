@@ -15,7 +15,8 @@
 ;; --- SQLite implementation ---
 (define (make-sqlite-user-repository rc)
   (define columns
-    '(identifier username email password salt permissions))
+    '(identifier username email password salt permissions state created_at
+                 verified_at))
 
   (define conn
     (DB-open rc))
@@ -32,12 +33,21 @@
                               #:columns '(identifier username)
                               #:order-by '((username asc)))))
 
+  ;; The address is compared after both sides are trimmed and folded, which is
+  ;; the rule `normalize-email' states and the reason for the unique index on
+  ;; lower(email): an address is one address whatever case it was typed in, and
+  ;; whether it was typed with a space around it.  `quote-identifiers?' is off
+  ;; for this one statement because the column is an expression rather than a
+  ;; name kracht could quote; the value is still bound, never spliced.
   (define (get-user-by-email email)
     (let ((rows (execute-read "get-user-by-email"
                               (sql-select 'users
                                           #:columns columns
-                                          #:where (list (cons 'email email))
-                                          #:limit 1))))
+                                          #:where (list (list "lower(trim(\"email\"))"
+                                                              '=
+                                                              (normalize-email email)))
+                                          #:limit 1
+                                          #:quote-identifiers? #f))))
       (if (nil? rows) #f
         (car rows))))
 

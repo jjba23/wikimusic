@@ -276,8 +276,9 @@ COOKIE is the line a browser would send, for a spec that has signed in."
          (lambda args #f)))
 
 ;; A spec that needs an account or a row writes it with the tool a deployment
-;; uses, against the instance's own database: the site has no sign-up route,
-;; and the point of these cases is what a signed-in reader is answered with.
+;; uses, against the instance's own database: a signed-in reader is what these
+;; cases are about, and a registration would wait on a mail the suite does not
+;; serve (see `registration-spec.scm' for the flow that is about registering).
 (define (sql! instance statement)
   "Run STATEMENT against INSTANCE's database, and answer whether it was
 accepted."

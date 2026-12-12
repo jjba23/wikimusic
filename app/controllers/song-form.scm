@@ -50,7 +50,7 @@
                  ;; Editing is a write to a row someone owns, so the row is
                  ;; read first: its creator decides whether this session may
                  ;; change it (see `guard-owner').
-                 (row (entity-or-404 (car (get-song-by-id (make-sqlite-song-repository rc) (params rc "uuid")))
+                 (row (entity-or-404 (get-song-by-id (make-sqlite-song-repository rc) (params rc "uuid"))
                                      "song"
                                      (params rc "uuid")))
                  (created-by (assq-ref row 'created-by)))
@@ -220,6 +220,11 @@
       (lambda (rc)
         (define (do-new-content)
           (let* ((G_ (:i18n rc))
+                 ;; A version is a row on the song's page, so the page is read
+                 ;; first: its maker decides (see `guard-owner').
+                 (row (entity-or-404 (get-song-by-id (make-sqlite-song-repository rc)
+                                                     (params rc "uuid"))
+                                     "song" (params rc "uuid")))
                  (t (decrypt-token #:token (:cookies-value rc
                                                            "x-bewaking-wikimusic")
                                    #:encryption-key encryption-key
@@ -236,9 +241,11 @@
               ;; kracht binds the values and doubles their quotes; the model API
               ;; Artanis generates splices each one as `'~a'', so a version name
               ;; or a tab holding an apostrophe would end the statement.
-              (insert-song-content
-               (make-sqlite-song-content-repository rc)
-               (append
+              (when (guard-owner #:rc rc
+                                 #:created-by (assq-ref row 'created-by))
+               (insert-song-content
+                (make-sqlite-song-content-repository rc)
+                (append
                 `((identifier unquote new-uuid)
                   (song-identifier unquote (params rc "uuid"))
                   (created-by unquote user-identifier)
@@ -253,7 +260,7 @@
                   '())
                 (if (data-url-with-payload? guitarpro-contents)
                   `((guitarpro-contents unquote guitarpro-contents))
-                  '()))))
+                  '())))))
 
             (redirect-to rc
                          (string->uri (format #f
@@ -274,6 +281,11 @@
       (lambda (rc)
         (define (do-new-artwork)
           (let* ((G_ (:i18n rc))
+                 ;; The artwork is a row on the song's page, so the song is
+                 ;; read first: its maker decides (see `guard-owner').
+                 (row (entity-or-404 (get-song-by-id (make-sqlite-song-repository rc)
+                                                     (params rc "uuid"))
+                                     "song" (params rc "uuid")))
                  (t (decrypt-token #:token (:cookies-value rc
                                                            "x-bewaking-wikimusic")
                                    #:encryption-key encryption-key
@@ -282,9 +294,11 @@
                  (new-uuid (generate-string-uuid))
                  (user-identifier (assoc-ref t
                                              'owner-id)))
-            (insert-artwork
-             (make-sqlite-artwork-repository rc)
-             'song
+            (when (guard-owner #:rc rc
+                               #:created-by (assq-ref row 'created-by))
+             (insert-artwork
+              (make-sqlite-artwork-repository rc)
+              'song
              `((identifier unquote new-uuid)
                (song-identifier unquote (params rc "uuid"))
                (created-by unquote user-identifier)
@@ -292,7 +306,7 @@
                (content-url unquote (uri-encode (assoc-ref-or-empty-str body "content-url")))
                (content-caption unquote (assoc-ref body "content-caption"))
                (order-value unquote (assoc-ref body "order-value"))
-               (created-at unquote (current-time))))
+               (created-at unquote (current-time)))))
 
             (redirect-to rc
                          (string->uri (format #f "~a/songs/uuid/~a/edit"
@@ -311,6 +325,11 @@
       (lambda (rc)
         (define (do-new-song-artist)
           (let* ((G_ (:i18n rc))
+                 ;; A link is a row on the song's page, so the song is read
+                 ;; first: its maker decides (see `guard-owner').
+                 (row (entity-or-404 (get-song-by-id (make-sqlite-song-repository rc)
+                                                     (params rc "uuid"))
+                                     "song" (params rc "uuid")))
                  (t (decrypt-token #:token (:cookies-value rc
                                                            "x-bewaking-wikimusic")
                                    #:encryption-key encryption-key
@@ -320,7 +339,9 @@
                  (user-identifier (assoc-ref t
                                              'owner-id))
                  (artist (get-artist-by-id (make-sqlite-artist-repository rc) (assoc-ref body "artist-identifier"))))
-            (when (not (nil? artist))
+            (when (guard-owner #:rc rc
+                               #:created-by (assq-ref row 'created-by))
+             (when (not (nil? artist))
               (sql-execute! rc
                             (sql-insert 'song_artists
                                         `((identifier unquote new-uuid)
@@ -333,7 +354,7 @@
                                           (created-by unquote user-identifier)
                                           (created-at unquote
                                                       (current-time))))
-                            #:name "insert-song-artist"))
+                            #:name "insert-song-artist")))
 
             (redirect-to rc
                          (string->uri (format #f "~a/songs/uuid/~a/edit"
@@ -352,6 +373,11 @@
       (lambda (rc)
         (define (do-new-song-genre)
           (let* ((G_ (:i18n rc))
+                 ;; A link is a row on the song's page, so the song is read
+                 ;; first: its maker decides (see `guard-owner').
+                 (row (entity-or-404 (get-song-by-id (make-sqlite-song-repository rc)
+                                                     (params rc "uuid"))
+                                     "song" (params rc "uuid")))
                  (t (decrypt-token #:token (:cookies-value rc
                                                            "x-bewaking-wikimusic")
                                    #:encryption-key encryption-key
@@ -361,7 +387,9 @@
                  (user-identifier (assoc-ref t
                                              'owner-id))
                  (genre (get-genre-by-id (make-sqlite-genre-repository rc) (assoc-ref body "genre-identifier"))))
-            (when (not (nil? genre))
+            (when (guard-owner #:rc rc
+                               #:created-by (assq-ref row 'created-by))
+             (when (not (nil? genre))
               (sql-execute! rc
                             (sql-insert 'song_genres
                                         `((identifier unquote new-uuid)
@@ -374,7 +402,7 @@
                                           (created-by unquote user-identifier)
                                           (created-at unquote
                                                       (current-time))))
-                            #:name "insert-song-genre"))
+                            #:name "insert-song-genre")))
 
             (redirect-to rc
                          (string->uri (format #f "~a/songs/uuid/~a/edit"
@@ -734,6 +762,11 @@
       (lambda (rc)
         (define (do-new-external-sources)
           (let* ((G_ (:i18n rc))
+                 ;; The links are a row on the song's page, so the song is read
+                 ;; first: its maker decides (see `guard-owner').
+                 (row (entity-or-404 (get-song-by-id (make-sqlite-song-repository rc)
+                                                     (params rc "uuid"))
+                                     "song" (params rc "uuid")))
                  (t (decrypt-token #:token (:cookies-value rc
                                                            "x-bewaking-wikimusic")
                                    #:encryption-key encryption-key
@@ -742,9 +775,11 @@
                  (new-uuid (generate-string-uuid))
                  (user-identifier (assoc-ref t
                                              'owner-id)))
-            (insert-external-source
-             (make-sqlite-external-source-repository rc)
-             'song
+            (when (guard-owner #:rc rc
+                               #:created-by (assq-ref row 'created-by))
+             (insert-external-source
+              (make-sqlite-external-source-repository rc)
+              'song
              `((identifier unquote new-uuid)
                (song-identifier unquote (params rc "uuid"))
                (wikipedia-url unquote (uri-encode (assoc-ref-or-empty-str body
@@ -756,7 +791,7 @@
                (spotify-url unquote (uri-encode (assoc-ref-or-empty-str body
                                                            "spotify-url")))
                (created-by unquote user-identifier)
-               (created-at unquote (current-time))))
+               (created-at unquote (current-time)))))
 
             (redirect-to rc
                          (string->uri (format #f

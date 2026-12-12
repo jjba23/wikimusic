@@ -18,6 +18,9 @@
   ;; A release finds a version by a pattern rather than by a
   ;; line number.
   #:use-module (ice-9 regex)
+  ;; `maak migrate' reads one statement out of the database before applying
+  ;; the migrations, to list the accounts a unique index cannot be built over.
+  #:use-module (ice-9 popen)
   #:use-module ((ice-9 rdelim) #:select (read-line))
   ;; `get-string-all' reads a whole file, and the release notes are read and
   ;; written as UTF-8 (see `release-read' below).
@@ -391,6 +394,45 @@ which is where a reader of the site is sent."
   (time-machine-manifest-shell (list "art" "work"
                                      "-c" "conf/production.conf")))
 
+;;; ====== The addresses a migration cannot be built over ======
+;;;
+;;; The users table gets a unique index on lower(email), and it cannot be
+;;; built while two rows share an address.  Mutastructura reports the file and
+;;; the statement that failed but not the rows, so the rows are listed here,
+;;; before the tool is asked to apply anything: which of two accounts to keep
+;;; is a person's decision, and a migration must not guess it.  This reads the
+;;; database and nothing else; it never writes and never applies a file.
+(define (sqlite-output statement)
+  "Return the lines STATEMENT answers for this deployment's database."
+  (let ((port (open-pipe* OPEN_READ "sqlite3" wikimusic-db statement)))
+    (let loop ((lines '()))
+      (let ((line (read-line port)))
+        (if (eof-object? line)
+            (begin (close-pipe port) (reverse lines))
+            (loop (cons line lines)))))))
+
+(define (accounts-sharing-an-email)
+  "Return one line per address more than one account uses, or '().
+
+A database that is not there yet, or one whose schema has no users table,
+shares no address with anybody: that is what `maak init-db' starts from.  A
+machine without the sqlite3 program on PATH skips the report rather than
+failing the migration: the index itself still refuses the rows."
+  ;; A fresh database is the answer `maak init-db' starts from: the file the
+  ;; WAL pragma made exists before a single migration has run, and it holds no
+  ;; users table at all.  The empty list is the answer in that case, and it has
+  ;; to be the empty list rather than #f, or `migrate' would read "no table" as
+  ;; "accounts collide".
+  (catch #t
+         (lambda ()
+           (if (and (file-exists? wikimusic-db)
+                    (equal? '("1") (sqlite-output "select count(*) from sqlite_master where type = 'table' and name = 'users';")))
+               (sqlite-output
+                "select lower(trim(email)) || ' used by ' || group_concat(identifier, ', ') from users group by lower(trim(email)) having count(*) > 1;")
+               '()))
+         (lambda (key . args)
+           '())))
+
 (define (migrate)
   "Apply the SQL migrations to the database in this directory with mutastructura.
 
@@ -408,15 +450,24 @@ script, `mutastructura-init.sql', which 0.9 no longer ships.  Without the flag
 that stale name reads as the newest thing applied and every later migration is
 held back as outdated, which is the one case where the order on disk is not the
 order a deployment needs: see
-`2026-12-07_18:00:00_forget_the_stale_mutastructura_init_ledger_row.sql', the
-migration that removes it.  After that the ledger agrees with the files and the
-flag costs nothing."
-  (time-machine-manifest-shell (list "mutastructura"
-                                     "--database" "sqlite3"
-                                     "--connection" wikimusic-db
-                                     "--migrations" migrations-dir
-                                     "--out-of-order")
-                               #:verbose? #t))
+`2026-12-07_18:00:00_forget_the_stale_mutastructura_init_ledger_row.sql', the migration that removes it.  After that the ledger agrees with the files and
+the flag costs nothing.
+
+The accounts that already share an address are listed before the tool runs: a
+unique index cannot be built over them, and the operator needs the rows, not
+the statement that failed.  Nothing is written by that report."
+  (let ((shared (accounts-sharing-an-email)))
+    (if (null? shared)
+        (time-machine-manifest-shell (list "mutastructura"
+                                           "--database" "sqlite3"
+                                           "--connection" wikimusic-db
+                                           "--migrations" migrations-dir
+                                           "--out-of-order")
+                                     #:verbose? #t)
+        (begin
+          (format #t "~%More than one account uses these email addresses:~%~{  ~a~%~}"
+                  shared)
+          (error "two accounts share an email address; change or merge one of them, then run `maak migrate` again")))))
 
 (define (migrate-check)
   "Report whether the SQL migrations and the database agree, and fail if not.

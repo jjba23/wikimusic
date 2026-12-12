@@ -108,6 +108,9 @@ already linked, which the page shows whole rather than as identifiers."
                          (all-artists '())
                          (all-genres '())
                          (external-sources '())
+                         ;; Whether the session may add a row to this song's
+                         ;; page: its maker, or a super account.
+                         (owner? #f)
                          is-logged-in)
   (let* ((song-id (assq-ref song
                             'identifier))
@@ -139,6 +142,66 @@ already linked, which the page shows whole rather than as identifiers."
                                                                       a
                                                                       'order-value))))
                                 artworks))
+         ;; A form that adds a row to someone's page is offered only to the
+         ;; session that may use it: the page's maker, or a super account.  The
+         ;; routes refuse anyone else (see `guard-owner'), so a form shown to
+         ;; them would only fail after a submission.
+         (relation-sections
+          (if owner?
+              (list
+               (editor-section
+                G_ (G_ "song's artists") #f
+                (relation-editor G_
+                                 #:path (format #f
+                                                "/songs/uuid/~a/artists"
+                                                song-id)
+                                 #:link-base "/artists/uuid"
+                                 #:field 'artist-identifier
+                                 #:label "artist"
+                                 #:candidates all-artists
+                                 #:linked artists))
+               (editor-section
+                G_ (G_ "song's genres") #f
+                (relation-editor G_
+                                 #:path (format #f
+                                                "/songs/uuid/~a/genres"
+                                                song-id)
+                                 #:link-base "/genres/uuid"
+                                 #:field 'genre-identifier
+                                 #:label "genre"
+                                 #:candidates all-genres
+                                 #:linked genres)))
+              '()))
+         (add-sections
+          (if owner?
+              (list
+               (editor-section
+                G_ (G_ "new artwork") #f
+                (artwork-form G_
+                              #:entity 'song
+                              #:entity-identifier song-id))
+               (editor-section
+                G_ (G_ "editing external sources") #f
+                (external-sources-form
+                 G_
+                 #:entity 'song
+                 #:entity-identifier song-id
+                 #:external-sources-identifier
+                 (assq-ref external-sources 'identifier)
+                 #:wikipedia-url (uri-decode
+                                  (assoc-ref-or-empty-str
+                                   external-sources 'wikipedia-url))
+                 #:spotify-url (uri-decode
+                                (assoc-ref-or-empty-str
+                                 external-sources 'spotify-url))
+                 #:youtube-url (uri-decode
+                                (assoc-ref-or-empty-str
+                                 external-sources 'youtube-url))
+                 #:soundcloud-url (uri-decode
+                                   (assoc-ref-or-empty-str
+                                    external-sources
+                                    'soundcloud-url)))))
+              '()))
          (body `(div (@ (class ,(mk-class '(px-2 py-4))))
                      (div (@ (class ,(mk-class '(py-3))))
                           ,(if song-id
@@ -167,55 +230,9 @@ already linked, which the page shows whole rather than as identifiers."
                                    song 'album-info-link)
                                   #:description (assoc-ref-or-empty-str
                                                  song 'description)))
-                     ,(editor-section
-                       G_ (G_ "song's artists") #f
-                       (relation-editor G_
-                                        #:path (format #f
-                                                       "/songs/uuid/~a/artists"
-                                                       song-id)
-                                        #:link-base "/artists/uuid"
-                                        #:field 'artist-identifier
-                                        #:label "artist"
-                                        #:candidates all-artists
-                                        #:linked artists))
-                     ,(editor-section
-                       G_ (G_ "song's genres") #f
-                       (relation-editor G_
-                                        #:path (format #f
-                                                       "/songs/uuid/~a/genres"
-                                                       song-id)
-                                        #:link-base "/genres/uuid"
-                                        #:field 'genre-identifier
-                                        #:label "genre"
-                                        #:candidates all-genres
-                                        #:linked genres))
+                     ,@relation-sections
                      ,(editor-section G_ (G_ "edit artworks") #f artworks-section)
-                     ,(editor-section
-                       G_ (G_ "new artwork") #f
-                       (artwork-form G_
-                                     #:entity 'song
-                                     #:entity-identifier song-id))
-                     ,(editor-section
-                       G_ (G_ "editing external sources") #f
-                       (external-sources-form
-                        G_
-                        #:entity 'song
-                        #:entity-identifier song-id
-                        #:external-sources-identifier
-                        (assq-ref external-sources 'identifier)
-                        #:wikipedia-url (uri-decode
-                                         (assoc-ref-or-empty-str
-                                          external-sources 'wikipedia-url))
-                        #:spotify-url (uri-decode
-                                       (assoc-ref-or-empty-str
-                                        external-sources 'spotify-url))
-                        #:youtube-url (uri-decode
-                                       (assoc-ref-or-empty-str
-                                        external-sources 'youtube-url))
-                        #:soundcloud-url (uri-decode
-                                          (assoc-ref-or-empty-str
-                                           external-sources
-                                           'soundcloud-url)))))))
+                     ,@add-sections)))
     (html-template G_
                    #:is-logged-in is-logged-in
                    ;; A form is written by a contributor, not read by a

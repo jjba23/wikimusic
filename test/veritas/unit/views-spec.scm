@@ -942,6 +942,9 @@ and `entity-placeholder' fill their own, and the suite renders them instead."
                             #:all-genres '(((identifier . "genre-1")
                                             (display-name . "Hard rock")))
                             #:external-sources '()
+                            ;; The page asks who is reading it: a session that
+                            ;; may add to this song is offered the forms.
+                            #:owner? #t
                             #:is-logged-in #t)))
              (song (string-contains page "editing song"))
              (artists (string-contains page "song&apos;s artists")))

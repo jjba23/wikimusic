@@ -22,6 +22,9 @@
                            #:key artist
                            (artworks '())
                            (external-sources '())
+                           ;; Whether the session may add a row to this
+                           ;; artist's page: its maker, or a super account.
+                           (owner? #f)
                            is-logged-in)
   (let* ((artwork-forms (map (lambda (a)
                                `(div (figure (@ (class ,(mk-class '(py-3
@@ -48,6 +51,55 @@
                                                     #:order-value (assq-ref a
                                                                             'order-value))))
                              artworks))
+         ;; The forms that add a row to this page are offered only to the
+         ;; session that may use them: the page's maker, or a super account.
+         ;; The routes refuse anyone else (see `guard-owner').
+         (owner-sections
+          (if owner?
+              `(,(hr)
+                (details (summary (@ (class ,(mk-class '(font-black
+                                                          text-onyx-300
+                                                          dark:text-stone-300
+                                                          text-md
+                                                          cursor-pointer)))))
+                         ,(G_ "new artwork")
+                         ,(artwork-form G_
+                                        #:entity 'artist
+                                        #:entity-identifier (assq-ref
+                                                             artist
+                                                             'identifier)))
+                ,(hr)
+                (details (summary (@ (class ,(mk-class '(font-black
+                                                          text-onyx-300
+                                                          dark:text-stone-300
+                                                          text-md
+                                                          cursor-pointer)))))
+                         ,(G_ "editing external sources")
+                         ,(external-sources-form G_
+                                                 #:entity 'artist
+                                                 #:entity-identifier (assq-ref
+                                                                      artist
+                                                                      'identifier)
+                                                 #:external-sources-identifier
+                                                 (assq-ref external-sources
+                                                           'identifier)
+                                                 #:wikipedia-url (uri-decode
+                                                                  (assoc-ref-or-empty-str
+                                                                   external-sources
+                                                                   'wikipedia-url))
+                                                 #:spotify-url (uri-decode
+                                                                (assoc-ref-or-empty-str
+                                                                 external-sources
+                                                                 'spotify-url))
+                                                 #:youtube-url (uri-decode
+                                                                (assoc-ref-or-empty-str
+                                                                 external-sources
+                                                                 'youtube-url))
+                                                 #:soundcloud-url (uri-decode
+                                                                   (assoc-ref-or-empty-str
+                                                                    external-sources
+                                                                    'soundcloud-url))))
+              '())))
          (body `(div (@ (class ,(mk-class '(px-2 py-4))))
                      (div (@ (class ,(mk-class '(py-3))))
                           ,(if (assq-ref artist
@@ -65,18 +117,6 @@
                                        ,(G_ "edit artworks"))
                               ,artwork-forms)
                      ,(hr)
-                     (details (summary (@ (class ,(mk-class '(font-black
-                                                              text-onyx-300
-                                                              dark:text-stone-300
-                                                              text-md
-                                                              cursor-pointer))))
-                                       ,(G_ "new artwork"))
-                              ,(artwork-form G_
-                                             #:entity 'artist
-                                             #:entity-identifier (assq-ref
-                                                                  artist
-                                                                  'identifier)))
-                     ,(hr)
                      (details (@ (open true))
                               (summary (@ (class ,(mk-class '(font-black
                                                               text-onyx-300
@@ -92,38 +132,7 @@
                                             #:description (assoc-ref-or-empty-str
                                                            artist
                                                            'description)))
-                     ,(hr)
-                     (details (summary (@ (class ,(mk-class '(font-black
-                                                              text-onyx-300
-                                                              dark:text-stone-300
-                                                              text-md
-                                                              cursor-pointer))))
-                                       ,(G_ "editing external sources"))
-                              ,(external-sources-form G_
-                                                      #:entity 'artist
-                                                      #:entity-identifier (assq-ref
-                                                                           artist
-                                                                           'identifier)
-                                                      #:external-sources-identifier
-                                                      (assq-ref
-                                                       external-sources
-                                                       'identifier)
-                                                      #:wikipedia-url (uri-decode
-                                                                       (assoc-ref-or-empty-str
-                                                                        external-sources
-                                                                        'wikipedia-url))
-                                                      #:spotify-url (uri-decode
-                                                                     (assoc-ref-or-empty-str
-                                                                      external-sources
-                                                                      'spotify-url))
-                                                      #:youtube-url (uri-decode
-                                                                     (assoc-ref-or-empty-str
-                                                                      external-sources
-                                                                      'youtube-url))
-                                                      #:soundcloud-url (uri-decode
-                                                                        (assoc-ref-or-empty-str
-                                                                         external-sources
-                                                                         'soundcloud-url)))))))
+                     ,@owner-sections)))
     (html-template G_
                    #:is-logged-in is-logged-in
                    #:title "Edit an artist · WikiMusic"

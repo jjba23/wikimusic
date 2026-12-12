@@ -155,13 +155,17 @@ The answer is #t for a session holding `wikimusic:modify-permissions', the
 super grant, and otherwise only when the row's creator is the session's own
 user.  A row whose `created_by' is missing or #f is nobody's, so only a super
 session may change it."
-  (or (has-needed-permissions? #:needed '(wikimusic:modify-permissions)
-                               #:present (assoc-ref session
-                                                    'owner-permissions))
-    (and (assoc-ref session
-                    'owner-id)
-      (equal? (assoc-ref session
-                         'owner-id) created-by))))
+    ;; A request with no session holds no permissions at all, and the check
+  ;; below wants a list: `(assoc-ref #f 'key)' is #f, and handing that to the
+  ;; subset test is what made every public page that asks raise.
+  (or (and session
+           (has-needed-permissions? #:needed '(wikimusic:modify-permissions)
+                                    #:present (assoc-ref session
+                                                          'owner-permissions)))
+      (and (assoc-ref session
+                      'owner-id)
+           (equal? (assoc-ref session
+                              'owner-id) created-by))))
 
 (define (forbidden rc)
   "Answer the request in RC with the 403 page, the same one every other status

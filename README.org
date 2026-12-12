@@ -568,7 +568,15 @@ A ledger written by mutastructura 0.8 holds one such row -- ~mutastructura-init.
 
 One migration rewrites what a row held before wikimusic kept text as typed: those rows carry the HTML entities a page used to be built from, and the migration decodes them, so a database that has been migrated reads the same as one written today.  Running ~maak migrate~ once is the whole of the upgrade.
 
-Upon starting a blank new wikimusic deployment you will have no users in the database, and there is no sign-up route: the first account is made from the shell, and it should hold two permissions -- =wikimusic:modify-permissions=, the super grant, and =wikimusic:user-create=, which is what the routes that make an account ask for.  The second is not covered by the first: a route asks for the permissions it names, and what the super grant overrides is ownership, not that (see [[#accounts-permissions-and-ownership][Accounts, permissions and ownership]]).
+An account has a state in the =users= table, and it is what a sign-in reads: =pending= for a visitor who has not confirmed the address yet, =active= for an account that may sign in, =suspended= for one a moderator has put on hold, and =closed= for one that asked to go.  Only an =active= account gets a session.  The table also records =created_at= (when the row was made) and =verified_at= (when a visitor confirmed the address); both are seconds since the epoch, like every other =created_at= in the schema, and =created_at= is empty on rows that existed before the column did because nobody knows that date.  The migration that added them =2026-12-11_16:00:00_users_state_created_and_verified_email.sql= marks every account that already existed =active= and confirmed, so no deployment loses a way in.
+
+An address is one address whatever case and whatever spaces came along with it: the table has a unique index on the address trimmed and folded, so two accounts cannot share a mailbox, and ~get-user-by-email~ trims the typed address and folds its case before it compares.  Every writer stores the same form -- ~normalize-email~ in ~(wikimusic domain user)~ is what registration, the administrator's form and the REST API call -- because a lookup can only find what a write stored that way.  ~maak migrate~ lists the addresses more than one account already uses and refuses to run while there are any; which of two accounts to keep is a person's decision.  Usernames may repeat: an account is named by its address, and nothing looks one up by name.
+
+=verified_at= is a visitor's confirmation of their own address.  An account an administrator makes from =/users/new=, one the REST API makes, and the first account made from the shell are active at once and carry no =verified_at=, because an administrator made them rather than a visitor confirming one; sign-in reads the state, not the date.
+
+Upon starting a blank new wikimusic deployment you will have no users in the database: the first account is made from the shell, and it should hold two permissions -- =wikimusic:modify-permissions=, the super grant, and =wikimusic:user-create=, which is what the routes that make an account ask for.  The second is not covered by the first: a route asks for the permissions it names, and what the super grant overrides is ownership, not that (see [[#accounts-permissions-and-ownership][Accounts, permissions and ownership]]).
+
+After that a visitor can make their own account at =/register=: the form asks for a name, an address and a password twice, writes the account =pending= with no permission at all, and mails a link that confirms the address (the mail is pingwing's task =verify-email=, so the deployment has to ship that template beside =password-reset=).  The form carries the same trap the comment forms carry -- a field laid out off the page that a reader cannot see and a script that reads markup fills -- and a submission that filled it is answered like one that worked and writes nothing.  The link is good for a day; an expired one sends the visitor back to =/register=, where a form asks for a fresh one.  No page says whether an address has an account: a registration, a request for a new link, an unknown address and an address that is already used are all answered with the same page and the same words.  A new account holds no permission while its address is pending.  Confirming the address makes it a contributor: from that moment it holds =wikimusic:song-create=, =wikimusic:artist-create= and =wikimusic:genre-create=, the default contributor grant =default-contributor-permissions= in =(wikimusic auth)=, and it holds nothing else.  Delete, user and super grants stay an administrator's to give (see [[#accounts-permissions-and-ownership][Accounts, permissions and ownership]]).
 
 A password is stored as what ~hash-password~ derives -- Argon2id where this build's libgcrypt offers it, and PBKDF2-SHA256 otherwise -- with the algorithm, its cost and its salt written into the stored string itself.  Any characters may be in a password: the string reaches ~hash-password~ as a string and is never evaluated, and the salt is drawn fresh inside that call, which is why the ~users~ table's own ~salt~ column is left empty here.
 
@@ -870,6 +878,17 @@ or deletes a row without asking who made it.
   super grant, and otherwise compares =created_by= with the session's
   =owner-id=.  A refusal is a 403, rendered by the same error pages as every
   other status.
+
+Adding a row to a page is a write to that page, so the rule covers the routes
+that create one: an artwork, an external source, a song version, or a link
+posted to someone else's song, artist or genre is refused with the 403 page, and
+a page that is not there answers 404 before it is asked whose it is.  The edit
+page of an entity the session may not add to does not offer those forms: the
+controller passes =#:owner?= to the view, and the view leaves the sections out,
+so a reader is not asked to fill in a form whose submission would be refused.
+The page that holds only a version form, =/songs/uuid/:uuid/contents/new=,
+refuses the reader itself with the 403 page, because there is no other section
+to leave out.
 
 Reading is not restricted: anyone may read any public row.  Only *writing* to a
 row you did not create needs the super grant.

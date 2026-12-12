@@ -301,6 +301,10 @@
               (genre-repo (make-sqlite-genre-repository rc))
               (genre (entity-or-404 (get-genre-by-id genre-repo genre-id)
                                     "genre" genre-id))
+              ;; The forms that add a row to this page are the maker's, or a
+              ;; super account's; the view is told which of the two is asking.
+              (owner? (may-mutate? #:session (session-payload rc)
+                                   #:created-by (assq-ref genre 'created-by)))
               (artwork-repo (make-sqlite-artwork-repository rc))
               (external-source-repo (make-sqlite-external-source-repository rc))
               (e (get-external-sources-by-entity-ids external-source-repo
@@ -319,6 +323,7 @@
                                                 #:artworks artworks
                                                 #:external-sources
                                                 external-sources
+                                                #:owner? owner?
                                                 #:is-logged-in (:cookies-value
                                                                 rc
                                                                 "x-bewaking-wikimusic")))))))

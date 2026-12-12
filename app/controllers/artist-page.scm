@@ -291,6 +291,10 @@
               (artist-repo (make-sqlite-artist-repository rc))
               (artist (entity-or-404 (get-artist-by-id artist-repo artist-id)
                                      "artist" artist-id))
+              ;; The forms that add a row to this page are the maker's, or a
+              ;; super account's; the view is told which of the two is asking.
+              (owner? (may-mutate? #:session (session-payload rc)
+                                   #:created-by (assq-ref artist 'created-by)))
               (external-source-repo (make-sqlite-external-source-repository rc))
               (artworks (get-artworks-by-entity-ids artwork-repo
                                                     'artist
@@ -308,6 +312,7 @@
                                                  #:artworks artworks
                                                  #:external-sources
                                                  external-sources
+                                                 #:owner? owner?
                                                  #:is-logged-in (:cookies-value
                                                                  rc
                                                                  "x-bewaking-wikimusic")))))))

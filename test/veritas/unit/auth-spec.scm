@@ -298,6 +298,25 @@ shape `generate-token' reads."
       (assert-equal #:name "and the form offers the whole list"
         #:expect all-permissions
         #:got (grantable-permissions '(wikimusic:modify-permissions))))
+    (test "the default contributor grant is the three creates"
+      (assert-equal #:name "and only those"
+        #:expect #t
+        #:got (let loop ((left default-contributor-permissions))
+                (or (null? left)
+                    (and (memq (car left)
+                               '(wikimusic:song-create
+                                 wikimusic:artist-create
+                                 wikimusic:genre-create))
+                         (loop (cdr left))))))
+      (assert-equal #:name "three of them"
+        #:expect 3
+        #:got (length default-contributor-permissions))
+      (assert-equal #:name "and each one is a permission the site knows"
+        #:expect #t
+        #:got (let loop ((left default-contributor-permissions))
+                (or (null? left)
+                    (and (memq (car left) all-permissions)
+                         (loop (cdr left)))))))
     (test "an account creator may hand out what it holds"
       (assert-true (may-grant-permissions?
                     #:actor '(wikimusic:user-create wikimusic:song-create)

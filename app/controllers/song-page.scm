@@ -218,14 +218,22 @@ a year, for the whole site, and out of reach of a script."
      #:i18n '(cookie "lang")
      #:cookies #t
      (lambda (rc)
-       (response-emit (:mime rc
-                             (song-content-new-page (:i18n rc)
-                                                    #:song-identifier (params
-                                                                       rc
-                                                                       "uuid")
-                                                    #:is-logged-in (:cookies-value
-                                                                    rc
-                                                                    "x-bewaking-wikimusic"))))))
+       ;; The page is the form that adds a version and nothing else, so a
+       ;; reader who may not add one is refused before it is drawn: there is
+       ;; no other section to leave out.
+       (let ((song (entity-or-404 (get-song-by-id (make-sqlite-song-repository rc)
+                                                  (params rc "uuid"))
+                                  "song" (params rc "uuid"))))
+         (when (guard-owner #:rc rc
+                            #:created-by (assq-ref song 'created-by))
+           (response-emit (:mime rc
+                                 (song-content-new-page (:i18n rc)
+                                                        #:song-identifier (params
+                                                                           rc
+                                                                           "uuid")
+                                                        #:is-logged-in (:cookies-value
+                                                                        rc
+                                                                        "x-bewaking-wikimusic"))))))))
 
 (get "/songs/uuid/:uuid"
      #:mime 'xml
@@ -348,6 +356,10 @@ a year, for the whole site, and out of reach of a script."
               (song-content-repo (make-sqlite-song-content-repository rc))
               (song (entity-or-404 (get-song-by-id song-repo song-id) "song"
                                    song-id))
+              ;; The forms that add a row to this page are the maker's, or a
+              ;; super account's; the view is told which of the two is asking.
+              (owner? (may-mutate? #:session (session-payload rc)
+                                   #:created-by (assq-ref song 'created-by)))
               (artworks (get-artworks-by-entity-ids artwork-repo
                                                     'song
                                                     (list song-id)))
@@ -399,6 +411,7 @@ a year, for the whole site, and out of reach of a script."
                                                #:all-genres all-genres
                                                #:external-sources
                                                external-sources
+                                               #:owner? owner?
                                                #:is-logged-in (:cookies-value
                                                                rc
                                                                "x-bewaking-wikimusic")))))))

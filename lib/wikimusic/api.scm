@@ -1112,10 +1112,13 @@ here answered every write with a 500."
     ;; ====== Writing: tablature versions ======
 
     (define (create-song-version session args)
-      (let ((song-id (assq-ref args 'song-id)))
-        (if (not (get-song-by-id song-repo song-id))
+      (let* ((song-id (assq-ref args 'song-id))
+             (song (get-song-by-id song-repo song-id)))
+        (if (not song)
           (json-error 404 "not-found" "No such song")
-          (receive (body error) (require-body args)
+          ;; A version is a row on the song's page; the rule is the page's.
+          (or (owner-denied session (column song 'created-by))
+              (receive (body error) (require-body args)
                    (if error error
                      (let ((version-name (song-version-input-version-name body))
                            (instrument-type
@@ -1153,7 +1156,7 @@ here answered every write with a 500."
                              (if row
                                (created (song-version->jso (version-record row)))
                                (json-error 500 "internal-error"
-                                           "The version could not be read back")))))))))))
+                                           "The version could not be read back"))))))))))))
 
     (define (song-version-patch-attrs body)
       (append
@@ -1314,9 +1317,12 @@ here answered every write with a 500."
     ;; ====== Writing: artwork ======
 
     (define (create-artwork entity entity-exists? entity-id session args)
-      (if (not (entity-exists? entity-id))
-        (json-error 404 "not-found" (format #f "No such ~a" entity))
-        (receive (body error) (require-body args)
+      (let ((parent (entity-exists? entity-id)))
+        (if (not parent)
+          (json-error 404 "not-found" (format #f "No such ~a" entity))
+          ;; An artwork is a row on the entity's page; the rule is the page's.
+          (or (owner-denied session (column parent 'created-by))
+              (receive (body error) (require-body args)
                  (if error error
                    (let ((id (generate-string-uuid)))
                      (insert-artwork
@@ -1337,7 +1343,7 @@ here answered every write with a 500."
                        (if row
                          (created (artwork->jso (artwork-record row)))
                          (json-error 500 "internal-error"
-                                     "The artwork could not be read back"))))))))
+                                     "The artwork could not be read back"))))))))))
 
     (define (artwork-patch-attrs body)
       (append
@@ -1422,13 +1428,15 @@ here answered every write with a 500."
     ;; record the identifier names, so each one is written out rather than
     ;; making a generic helper know how to call a repository that is not there.
     (define (add-song-artist session args)
-      (let ((song-id (assq-ref args 'song-id)))
+      (let* ((song-id (assq-ref args 'song-id))
+             (song (get-song-by-id song-repo song-id)))
         (receive (body error) (require-body args)
                  (if error error
                    (let ((artist-id (artist-relation-input-artist-id body)))
                      (cond
-                       [(not (get-song-by-id song-repo song-id))
+                       [(not song)
                         (json-error 404 "not-found" "No such song")]
+                       [(owner-denied session (column song 'created-by))]
                        [(not (get-artist-by-id artist-repo artist-id))
                         (json-error 404 "not-found" "No such artist")]
                        [else
@@ -1440,13 +1448,15 @@ here answered every write with a 500."
                          (no-content)]))))))
 
     (define (add-song-genre session args)
-      (let ((song-id (assq-ref args 'song-id)))
+      (let* ((song-id (assq-ref args 'song-id))
+             (song (get-song-by-id song-repo song-id)))
         (receive (body error) (require-body args)
                  (if error error
                    (let ((genre-id (genre-relation-input-genre-id body)))
                      (cond
-                       [(not (get-song-by-id song-repo song-id))
+                       [(not song)
                         (json-error 404 "not-found" "No such song")]
+                       [(owner-denied session (column song 'created-by))]
                        [(not (get-genre-by-id genre-repo genre-id))
                         (json-error 404 "not-found" "No such genre")]
                        [else
@@ -1479,9 +1489,12 @@ here answered every write with a 500."
     ;; ====== Writing: external sources ======
 
     (define (create-source entity entity-exists? entity-id session args)
-      (if (not (entity-exists? entity-id))
-        (json-error 404 "not-found" (format #f "No such ~a" entity))
-        (receive (body error) (require-body args)
+      (let ((parent (entity-exists? entity-id)))
+        (if (not parent)
+          (json-error 404 "not-found" (format #f "No such ~a" entity))
+          ;; A source is a row on the entity's page; the rule is the page's.
+          (or (owner-denied session (column parent 'created-by))
+              (receive (body error) (require-body args)
                  (if error error
                    (let ((id (generate-string-uuid)))
                      (insert-external-source
@@ -1504,7 +1517,7 @@ here answered every write with a 500."
                          (created (external-source->jso
                                    (external-source-record row)))
                          (json-error 500 "internal-error"
-                                     "The source could not be read back"))))))))
+                                     "The source could not be read back"))))))))))
 
     (define (source-patch-attrs body)
       (append
@@ -1740,12 +1753,28 @@ here answered every write with a 500."
                                  "That email and password do not match an account")
                      (let ((stored-hash (column row 'password))
                            (stored-salt (column row 'salt)))
-                       (if (not (verify-password password
-                                                 #:hash stored-hash
-                                                 #:salt stored-salt))
-                         (json-error 401 "unauthenticated"
-                                     "That email and password do not match an account")
-                         (session-response row))))))))
+                                               (if (not (verify-password password
+                                                  #:hash stored-hash
+                                                  #:salt stored-salt))
+                          (json-error 401 "unauthenticated"
+                                      "That email and password do not match an account")
+                          ;; The state is read only after the password proves
+                          ;; the caller is the account's owner: a session is
+                          ;; built for an active account and for nothing else,
+                          ;; so an address that is unconfirmed or on hold is
+                          ;; known to its owner and to nobody who guessed it.
+                          (let ((state (or (column row 'state) "active")))
+                            (cond
+                              [(string=? state "active") (session-response row)]
+                              [(string=? state "pending")
+                               (json-error 403 "unverified"
+                                           "Confirm the account's email address before signing in")]
+                              [(string=? state "suspended")
+                               (json-error 403 "suspended"
+                                           "This account is on hold")]
+                              [else
+                               (json-error 403 "closed"
+                                           "This account is closed")])))))))))
 
     (define (logout session args)
       (clear-session-cookie! rc)
@@ -1755,7 +1784,10 @@ here answered every write with a 500."
       (receive (body error) (require-body args)
                (if error error
                  (let ((username (user-input-username body))
-                       (email (user-input-email body)))
+                       ;; The stored form is the trimmed one, folded to lower
+                       ;; case, so the lookup and the unique index agree with
+                       ;; what this writer put on file (see `normalize-email').
+                       (email (normalize-email (user-input-email body))))
                    (cond
                      [(not (non-empty-string? username))
                       (json-error 400 "invalid-request" "username is required")]
@@ -1811,7 +1843,7 @@ here answered every write with a 500."
             (receive (body error) (require-body args)
                      (if error
                        error
-                       (let* ((email (user-patch-email body))
+                       (let* ((email (normalize-email (user-patch-email body)))
                               (other (and (non-empty-string? email)
                                        (get-user-by-email user-repo email)))
                               (permissions (user-patch-permissions body))

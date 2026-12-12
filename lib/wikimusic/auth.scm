@@ -49,7 +49,12 @@
   #:use-module (kracht prelude)
   #:use-module (bewaking bewaking)
   #:use-module (bewaking crypto)
-  #:use-module (bewaking password)
+  ;; The strength rule is the only thing this module needs from the password
+  ;; tools, and it is imported as a prefix because `hash-password' and
+  ;; `verify-password' mean something slightly different there: the stored
+  ;; string this site writes says how it was made, so the derivation below is
+  ;; the one that reads back.
+  #:use-module ((bewaking password) #:prefix password:)
   #:use-module (wikimusic env)
   #:use-module (app views error)
   #:export (session-cookie-name session-token-validity-seconds
@@ -64,9 +69,11 @@
                                 hash-password
                                 verify-password
                                 password-hash-legacy?
+                                strong-password?
                                 preferred-password-algorithm
                                 permissions-from-column
                                 all-permissions
+                                default-contributor-permissions
                                 grantable-permissions
                                 may-grant-permissions?))
 
@@ -305,6 +312,13 @@ the empty list when the column is empty or cannot be read."
     wikimusic:user-create wikimusic:user-delete
     wikimusic:modify-permissions))
 
+;; A visitor who confirms an address is a contributor: the three creates, and
+;; nothing else.  Delete, user and super grants stay an administrator's to
+;; give, so this default cannot remove a row or make an account.  It is written
+;; here once, and the route that activates an account reads it from here.
+(define default-contributor-permissions
+  '(wikimusic:song-create wikimusic:artist-create wikimusic:genre-create))
+
 ;; A permission travels two ways: as the symbol a form posts --
 ;; `wikimusic:song-create' -- and as the string the REST API's JSON carries.
 ;; Both name the same grant, so both are read as the symbol before any rule
@@ -350,6 +364,16 @@ Each name may be a symbol or a string."
            #t))))
 
 ;;; ====== Passwords ======
+
+;; The sign-up page and the reset page hold a new password to a rule, and this
+;; is the rule.  It lives beside the hashing because it is a property of a
+;; password rather than of a form, and because a controller that imports this
+;; module must not import a second `hash-password' under another signature
+;; beside it -- which is what happens when a page imports the password tools
+;; itself.
+(define* (strong-password? #:key password)
+  "Return #t when PASSWORD is strong enough to store."
+  (password:strong-password? #:password password))
 
 ;; What `hash-password' derives, and how much work it asks for.  Argon2id is
 ;; memory-hard, so its cost is memory and passes; PBKDF2's is iterations.  The

@@ -6,13 +6,15 @@
 (define-module (wikimusic domain user)
   #:declarative? #t
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-13)
   #:use-module (wikimusic domain repo)
-  #:export (get-id-to-username get-user-by-id
-                               get-users
-                               get-user-by-email
-                               insert-user
-                               delete-user-by-id
-                               update-user-by-id))
+  #:export (normalize-email
+            get-id-to-username get-user-by-id
+            get-users
+            get-user-by-email
+            insert-user
+            delete-user-by-id
+            update-user-by-id))
 
 ;; -- Record definition ---
 
@@ -27,6 +29,21 @@
                        (insert-user-proc repo-insert-user)
                        (delete-user-by-id-proc repo-delete-user-by-id)
                        (update-user-by-id-proc repo-update-user-by-id))
+
+;;; ====== The address an account is known by ======
+;;;
+;;; An address is one address whatever case it was typed in and whatever spaces
+;;; came along with it: `Joe@Example.org' and ` joe@example.org' are the same
+;;; mailbox.  The stored form is the trimmed one, in lower case, and every
+;;; write and every lookup goes through this, so what is on file is always the
+;;; form a later lookup compares against.  The unique index on
+;;; lower(email) is the database's own half of the same rule.
+(define (normalize-email email)
+  "Return EMAIL as this site stores and looks an address up: trimmed and in
+lower case, or #f when it is not a string."
+  (if (string? email)
+    (string-downcase (string-trim email))
+    #f))
 
 ;; --- eDSL: Embedded Domain Specific Language ---
 

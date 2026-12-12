@@ -30,6 +30,7 @@
   #:use-module (web uri)
   #:use-module (wikimusic auth)
   #:use-module (support instance)
+  #:use-module (support session)
   #:export (spec))
 
 (define current-instance
@@ -159,34 +160,19 @@
         #:name "and offers none"))))
 
 ;;; A contributor.  Nothing here is visible to a reader who is not signed in,
-;;; and the site has no sign-up route, so the account and the row it works on
-;;; are written into the instance's database the way a deployment writes the
-;;; first one.  What is asserted is the rule a contributor will meet on their
+;;; and a registration would wait on a mail the suite does not serve, so the
+;;; account and the row it works on are written into the instance's database the
+;;; way a deployment writes the first one.  What is asserted is the rule a contributor will meet on their
 ;;; first day: what they write is stored, they are not asked to sign in again
 ;;; for a permission they do not hold, and a page they do not own is out of
 ;;; reach.
-(define (cookie-of answer)
-  "Return the session cookie the answer set, as a request sends it back."
-  (let ((set (and answer (assq-ref (cadr answer) 'set-cookie))))
-    (and set
-      (let* ((lines (if (list? set) set (list set)))
-             (session (find (lambda (line)
-                              (and (string? line)
-                                   (string-prefix? (string-append session-cookie-name
-                                                                  "=")
-                                                   line)))
-                            lines)))
-        (and session
-          (let ((end (string-contains session ";")))
-            (if end (substring session 0 end) session)))))))
-
 (define (sign-in! email password)
   "Sign EMAIL in on this instance, and return the cookie the answer sets."
-  (cookie-of (post-answer-with-headers (current-instance)
-                                       "/login"
-                                       (format #f "email=~a&password=~a"
-                                               (uri-encode email)
-                                               (uri-encode password)))))
+  (session-cookie-of (post-answer-with-headers (current-instance)
+                                               "/login"
+                                               (format #f "email=~a&password=~a"
+                                                       (uri-encode email)
+                                                       (uri-encode password)))))
 
 ;; The account goes in before any suite runs: the runner decides the order its
 ;; cases run in, and a fixture written by one of them is not there for the one
@@ -312,6 +298,31 @@
           #:expect #f
           #:got (sql-output (current-instance)
                             "select email from users where email = 'evil@example.org'"))))
+
+    (test "an address that is already used comes back with a page"
+      ;; The table refuses a second account with one address, and the form
+      ;; says so instead of letting the index raise a failure page.  The
+      ;; address is one the suite always seeds, so the order the cases run in
+      ;; cannot change the answer.
+      (let* ((cookie (sign-in! "greeter@example.org"
+                               "correct horse battery staple"))
+             (answer (and cookie
+                       (post-answer-with-headers
+                        (current-instance)
+                        "/users/new"
+                        "username=other&email=writer%40example.org"
+                        #:cookie cookie))))
+        (assert-equal #:name "the administrator is sent back to the user list"
+          #:expect 302
+          #:got (car answer))
+        (let ((where (and answer (assq-ref (cadr answer) 'location))))
+          (assert-true (and where
+                         (not (not (string-contains
+                                    (uri-decode (if (uri? where)
+                                                    (uri->string where)
+                                                    where))
+                                    "duplicate-email=true"))))
+            #:name "and the reason is in its address, not a failure page"))))
 
     (test "an account creator may make a weaker account"
       ;; The rule refuses the escalation, not the route: a permission the

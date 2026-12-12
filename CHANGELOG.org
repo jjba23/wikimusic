@@ -23,6 +23,65 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.27.0 (2026-12-12)
+
+** Added
+
+- A visitor who confirms the address of a new account becomes a contributor:
+  the account holds =wikimusic:song-create=, =wikimusic:artist-create= and
+  =wikimusic:genre-create= from that moment, and no delete, user or super
+  grant.  The list is =default-contributor-permissions= in =(wikimusic auth)=,
+  written once and read by the route that activates the account.
+
+- A visitor can create an account at =/register=, and confirm it from the link
+  the site mails them.  The account is written =pending= and holds no
+  permission; the link makes it =active= and records when the address was
+  confirmed, and it is good for a day.  An expired or edited link reaches the
+  form that asks for a fresh one instead of the error page.  No page says
+  whether an address has an account: a registration, a request for a new link
+  and an address that is already used are answered with the same page and the
+  same words.
+
+- The =users= table records a =state= (=pending=, =active=, =suspended= or
+  =closed=), =created_at= and =verified_at=, and refuses two accounts with one
+  address in any case and with any spaces around it through a unique index on
+  the address trimmed and folded.  ~maak migrate~ lists the addresses more than
+  one account already uses and stops while there are any, because which account
+  to keep is a person's decision.
+
+** Changed
+
+- A sign-in is refused while an account is not =active=: a =pending= account is
+  told to check its mail, a =suspended= one that it is on hold, and a =closed=
+  one that it can no longer be signed in to.  No session is built for any of
+  them, on the site or in the REST API.
+
+- An account is looked up by its address trimmed and without case, and every
+  writer stores that form, on the site and in the REST API.
+
+- The mail sender moved from the account controller into ~(wikimusic mail)~,
+  because registration needed the same retrying sender.  The deployment has to
+  ship pingwing's =verify-email= template beside =password-reset=.
+
+- A row can no longer be added to another user's page.  The routes that create
+  an artwork, an external source, a song version, or a link between a song and
+  an artist or genre now read the page first, and refuse with the 403 page
+  unless the session made that page or holds the super grant.  A page that does
+  not exist answers 404.  The edit page leaves out the forms that add a row to
+  a page the session may not add to, and the page that holds only a version
+  form refuses the reader with the 403 page.
+
+- The REST API applies the same rule to the rows it creates: a version, an
+  artwork, an artist or genre link, and an external source posted by a
+  contributor who did not make the page are answered with the JSON 403.
+
+** Fixed
+
+- The song, artist and genre edit routes pass the row's real creator to the
+  ownership check again.  An extra ~car~ handed the check the row's first
+  column instead of the row, which looks like nobody's page, so only a super
+  account could save an edit.
+
 * v1.26.4 (2026-12-11)
 
 ** Changed
