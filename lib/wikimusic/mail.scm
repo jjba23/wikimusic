@@ -24,7 +24,7 @@
   #:use-module (curl)
   #:use-module (json)
   #:use-module (wikimusic env)
-  #:export (send-to-pingwing))
+  #:export (send-to-pingwing mail-refusal-reason))
 
 ;; ====== Handing a mail to pingwing ======
 ;;
@@ -71,6 +71,33 @@
 ;; there would make every mail look unsent and be sent over and over.
 (define mail-accepted-sentence
   "successfully saved task")
+
+(define (mail-refusal-reason body)
+  "Return the sentence that explains why a mail was refused.
+
+BODY is what the service answered, decoded, or #f when nothing arrived.  A
+refused task is an answer and not a failed transfer, so libcurl reports
+success and `curl-error-string' has nothing to say: the reason is the
+`message' the service sent back -- `unknown template \"verify-email\": ...',
+say -- and that is what an operator has to be able to read.  An answer with no
+such sentence is itself the reason, since an error page printed by a proxy in
+front of the service is still what stopped the mail, and a request that never
+reached an answer is described by libcurl, which is all that is left."
+  (let ((message (and body
+                      (catch #t
+                             (lambda ()
+                               (assoc-ref (json-string->scm body)
+                                          "message"))
+                             (lambda (key . args)
+                               #f)))))
+    (cond
+      [(non-empty-string? message)
+       message]
+      [(non-empty-string? (curl-error-string))
+       (curl-error-string)]
+      [(non-empty-string? body)
+       body]
+      [else "no answer"])))
 
 ;; Where this machine's trust anchors are.
 ;;
@@ -211,9 +238,13 @@ for it."
                          (string-contains body
                                           mail-accepted-sentence)) #t
                      (begin
+                       ;; What the service said, not what curl said: a refused
+                       ;; task completed, so curl's own error is empty and the
+                       ;; sentence it answered with is the only reason there
+                       ;; is.  The line used to read `(curl: )'.
                        (format (current-error-port)
-                               "wikimusic mail: the service did not accept the task (curl: ~a)~%"
-                               (curl-error-string)) #f))))
+                               "wikimusic mail: the service did not accept the task: ~a~%"
+                               (mail-refusal-reason body)) #f))))
                (lambda ()
                  (curl-easy-cleanup handle)))))
          (lambda (key . args)

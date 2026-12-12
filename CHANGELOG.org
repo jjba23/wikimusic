@@ -23,6 +23,14 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+** Fixed
+
+- A mail the mail service refused now says why in the log.  A refused task is an
+  answer and not a failed transfer, so =curl-error-string= was empty and the
+  line read =the service did not accept the task (curl: )= while the service's
+  own sentence -- =unknown template "verify-email"=, say -- was thrown away;
+  =mail-refusal-reason= reads it out of the answer and the line names it.
+
 * v1.31.0 (2026-12-12)
 
 ** Added
