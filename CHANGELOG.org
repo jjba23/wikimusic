@@ -23,6 +23,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.27.3 (2026-12-12)
+
+** Changed
+
+- The user management page is a list of accounts: a card each, with the account's name and address, its identifier, the permissions it holds named one chip each, and the two things that can be done to it.  It printed the permissions column as the database stores it -- =()= for an account holding nothing -- and drew every account on a card that was pale in the dark theme, so the theme's own pale ink sat on light paper.  The card is the sheet's own now, and the new and edit user forms are drawn on it too.
+
 * v1.27.2 (2026-12-12)
 
 ** Changed
