@@ -258,6 +258,12 @@
                          "article" article-id)))
           (when (guard-owner #:rc rc
                              #:created-by (assq-ref article 'created-by))
+            (record-revision! #:rc rc
+                              #:entity 'article
+                              #:entity-identifier article-id
+                              #:row article
+                              #:actor (assoc-ref (session-payload rc)
+                                                 'owner-id))
             (delete-article-comments-for-article
              (make-sqlite-article-comment-repository rc)
              article-id)

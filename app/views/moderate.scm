@@ -24,7 +24,8 @@
   #:use-module (ice-9 i18n)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 string-fun)
-  #:export (moderate-comments-page moderate-accounts-page))
+  #:export (moderate-comments-page moderate-accounts-page
+                    moderate-reports-page))
 
 (define (moderate-shell G_ title body is-logged-in)
   "Return TITLE's moderation page, holding BODY."
@@ -42,6 +43,12 @@
                                          (a (@ (href "/moderate/accounts")
                                                (class "wm-button-quiet"))
                                             ,(G_ "accounts"))
+                                         (a (@ (href "/moderate/reports")
+                                               (class "wm-button-quiet"))
+                                            ,(G_ "reports"))
+                                         (a (@ (href "/audit")
+                                               (class "wm-button-quiet"))
+                                            ,(G_ "audit"))
                                          (a (@ (href "/me")
                                                (class "wm-button-quiet"))
                                             ,(G_ "back to me"))))
@@ -109,6 +116,46 @@ comment stays here and can be restored"))
                                ,(G_ "no comments yet")))
                           cards))
                     is-logged-in)))
+
+(define* (moderate-reports-page G_
+                                #:key reports is-logged-in)
+  (let ((cards
+         (map (lambda (report)
+                `(article (@ (class "wm-account"))
+                          (div (@ (class "wm-account-head"))
+                               (h3 (@ (class "wm-account-name"))
+                                   ,(format #f "~a: ~a"
+                                            (assoc-ref report "entity")
+                                            (or (assoc-ref report
+                                                           "entity-name")
+                                                (assoc-ref report
+                                                           "comment-identifier"))))
+                               (p (@ (class "wm-account-mail"))
+                                  ,(format #f "~a · ~a"
+                                           (or (assoc-ref report "reason")
+                                               "")
+                                           (or (assoc-ref report
+                                                          "created-at")
+                                               ""))))
+                          (p (@ (class "wm-account-note"))
+                             ,(or (assoc-ref report "contents") ""))
+                          (p (@ (class "wm-account-note"))
+                             ,(format #f "~a: ~a"
+                                      (G_ "reported by")
+                                      (assoc-ref report "reporter")))
+                          (div (@ (class "wm-account-actions"))
+                               (a (@ (href ,(assoc-ref report "path"))
+                                     (class "wm-button-quiet"))
+                                  ,(G_ "open the page")))))
+              reports)))
+    (moderate-shell
+     G_ (G_ "reports")
+     `((p ,(G_ "the comments readers have reported, newest first; hide one from the comment list"))
+       ,@(if (null? cards)
+           `((p (@ (class "wm-account-note"))
+                ,(G_ "no reports")))
+           cards))
+     is-logged-in)))
 
 (define* (moderate-accounts-page G_
                                  #:key accounts is-logged-in)

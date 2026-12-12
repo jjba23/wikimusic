@@ -111,7 +111,13 @@
     ;; A row each for the export case and the closure case: one that belongs
     ;; to the account and one that must never appear in its export.
     (sql! instance
-          "insert into songs (identifier, display_name, created_by, visibility_status, created_at) values ('song-export', 'Exported', 'u-export', 0, '1700000000'), ('song-other', 'Somebody else', 'u-other', 0, '1700000000'), ('song-close', 'Kept after closing', 'u-close', 0, '1700000000');")))
+          "insert into songs (identifier, display_name, created_by, visibility_status, created_at) values ('song-export', 'Exported', 'u-export', 0, '1700000000'), ('song-other', 'Somebody else', 'u-other', 0, '1700000000'), ('song-close', 'Kept after closing', 'u-close', 0, '1700000000');")
+    ;; A version and an audit line the export account wrote, so the export can
+    ;; be proved to carry the history as well as the rows.
+    (sql! instance
+          "insert into entity_revisions (identifier, entity, entity_identifier, revision_number, snapshot, created_by, created_at) values ('rev-export', 'song', 'song-export', 1, '{\"identifier\":\"song-export\",\"display-name\":\"Exported\"}', 'u-export', '1700000000');")
+    (sql! instance
+          "insert into audit_log (identifier, actor, action, entity, entity_identifier, detail, created_at) values ('audit-export', 'u-export', 'create', 'song', 'song-export', 'Exported', '1700000000');")))
 
 (define pw-cookie (make-parameter #f))
 (define pwwrong-cookie (make-parameter #f))
@@ -253,7 +259,11 @@
                          (vector->list (assoc-ref json "songs"))))
              (identifiers (map (lambda (song)
                                  (assoc-ref song "identifier"))
-                               songs)))
+                               songs))
+             (revisions (and json
+                             (vector->list (assoc-ref json "revisions"))))
+             (audit (and json
+                         (vector->list (assoc-ref json "audit")))))
         (assert-equal #:name "the export is served"
           #:expect 200
           #:got (and answer (car answer)))
@@ -268,6 +278,10 @@
           #:name "with the account's own row")
         (assert-false (and json (member "song-other" identifiers))
           #:name "and not somebody else's")
+        (assert-true (and revisions (pair? revisions))
+          #:name "and the versions this account wrote")
+        (assert-true (and audit (pair? audit))
+          #:name "and the audit lines this account wrote")
         (assert-false (and body
                         (or (string-contains body "argon2id")
                             (string-contains body "pbkdf2")

@@ -62,6 +62,7 @@
   ;; imported beside the token that names it.
   #:use-module (wikimusic domain user)
   #:use-module (wikimusic sqlite user)
+  #:use-module (wikimusic sqlite util)
   #:export (session-cookie-name session-token-validity-seconds
                                 notice-query
                                 remember-cookie! forget-cookie!
@@ -227,6 +228,27 @@ here so a cutoff is never compared as a string."
     (and identifier
       (get-user-by-id (make-sqlite-user-repository rc) identifier))))
 
+;; A "last seen" that is only the last sign-in is a poor answer to "when was
+;; this account last here?", but a write on every request is not worth the
+;; accuracy.  The row is written at most once an hour, on the first protected
+;; request after that, which is enough for the moderation page.
+(define last-seen-refresh-seconds
+  3600)
+
+(define (touch-last-seen! rc row payload)
+  "Write ROW's account as seen now, unless it was seen within the last hour."
+  (let ((last (as-integer (assq-ref row 'last-seen-at)))
+        (now (current-time))
+        (identifier (assoc-ref payload 'owner-id)))
+    (when (and identifier
+            (or (not last)
+              (> (- now last) last-seen-refresh-seconds)))
+      (sql-execute! rc
+                    (sql-update 'users
+                                `((last-seen-at unquote now))
+                                #:where `((identifier unquote identifier)))
+                    #:name "touch-last-seen"))))
+
 (define (session-not-retired? row payload)
   "Return #t when PAYLOAD was issued at or after ROW's session cutoff.
 
@@ -254,7 +276,7 @@ lets a caller treat a deleted account and an expired token alike."
           (string=? (or (assq-ref row 'state) "active")
                     "active")
           (session-not-retired? row payload)
-          payload)))))
+          (begin (touch-last-seen! rc row payload) payload))))))
 
 (define* (bewaking-endpoint #:key token-name
                             needed-permissions

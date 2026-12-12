@@ -499,6 +499,12 @@
                                      "genre" (params rc "uuid"))))
             (when (guard-owner #:rc rc
                                #:created-by (assq-ref row 'created-by))
+              (record-revision! #:rc rc
+                                #:entity 'genre
+                                #:entity-identifier (params rc "uuid")
+                                #:row row
+                                #:actor (assoc-ref (session-payload rc)
+                                                   'owner-id))
               (delete-entity-with-children #:rc rc
                                            #:entity 'genre
                                            #:entity-identifier (params rc "uuid"))

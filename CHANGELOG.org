@@ -23,6 +23,26 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.31.0 (2026-12-12)
+
+** Added
+
+- =/moderate/reports= lists the comments readers reported, newest first, with
+  the reason, the excerpt and a link to the page; the moderation pages link to
+  it and to =/audit=.
+
+- =/me/export.json= now carries the versions and audit lines the account wrote,
+  as well as the rows it made.
+
+- "last seen" on the accounts page is refreshed by any protected request, at
+  most once an hour, rather than only when the account signs in.
+
+** Fixed
+
+- A page made before revisions were kept shows its current row as version 1,
+  and a delete records the last version before the page goes, so the history
+  and that version stay readable after a delete.
+
 * v1.30.0 (2026-12-12)
 
 ** Added

@@ -329,3 +329,63 @@ holds neither `wikimusic:moderate' nor the super grant gets the 403 page."
                                                       (or entity-identifier
                                                           ""))))
                            #:status 302))))))
+
+;;; ====== The reports a reader sent ======
+;;;
+;;; One page for what the report control on every comment writes, newest
+;;; first, with the comment it names and a link to the page it is on.  The
+;;; comment row is read for its entity identifier and its contents; a report
+;;; for a comment that has since gone still appears, with a blank excerpt.
+
+(define (comment-details rc entity identifier)
+  "Return the comment's entity identifier and contents, as a pair, or (\"\" . \"\")."
+  (let* ((table (and entity (assq-ref comment-tables entity)))
+         (column (and entity
+                      (string->symbol (format #f "~a-identifier" entity))))
+         (rows (and table column
+                    (sql-rows rc
+                              (sql-select table
+                                          #:columns (list column 'contents)
+                                          #:where `((identifier unquote
+                                                                identifier))
+                                          #:limit 1)))))
+    (if (null? rows) (cons "" "")
+      (cons (or (assq-ref (car rows) column) "")
+            (or (assq-ref (car rows) 'contents) "")))))
+
+(define (report-rows rc)
+  "Return the reports as the string-keyed rows the reports page draws."
+  (map (lambda (row)
+         (let* ((entity (string->symbol (or (assq-ref row 'entity) "song")))
+                (identifier (assq-ref row 'comment-identifier))
+                (details (comment-details rc entity identifier))
+                (entity-identifier (car details)))
+           `(("entity" . ,(symbol->string entity))
+             ("comment-identifier" . ,(or identifier ""))
+             ("reason" . ,(or (assq-ref row 'reason) ""))
+             ("reporter" . ,(or (assq-ref row 'reporter) ""))
+             ("created-at" . ,(or (assq-ref row 'created-at) ""))
+             ("contents" . ,(cdr details))
+             ("entity-name" . ,(or (display-name-of rc entity
+                                                    entity-identifier)
+                                   ""))
+             ("path" . ,(entity-page-path entity entity-identifier)))))
+       (sql-rows rc
+                 (sql-select 'comment_reports
+                             #:order-by '((created-at desc))
+                             #:limit 200))))
+
+(get "/moderate/reports"
+     #:mime 'xml
+     #:i18n '(cookie "lang")
+     #:cookies #t
+     (lambda (rc)
+       (guard-moderator
+        rc
+        (lambda (session)
+          (response-emit (:mime rc
+                                (moderate-reports-page
+                                 (:i18n rc)
+                                 #:reports (report-rows rc)
+                                 #:is-logged-in (:cookies-value
+                                                 rc session-cookie-name))))))))

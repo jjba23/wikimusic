@@ -250,7 +250,16 @@
       (assert-true (contains?
                     (caddr (get-with-cookie "/moderate/comments" (mod-cookie)))
                     "reported")
-        #:name "and the moderation list says so"))))
+        #:name "and the moderation list says so")
+      (let ((page (get-with-cookie "/moderate/reports" (mod-cookie))))
+        (assert-equal #:name "the reports page is served"
+          #:expect 200
+          #:got (and page (car page)))
+        (assert-true (contains? (caddr page) "spam")
+          #:name "and names the reason"))
+      (assert-equal #:name "a reader is refused the reports page"
+        #:expect 403
+        #:got (car (get-with-cookie "/moderate/reports" (reader-cookie)))))))
 
 (define (spec)
   (call-with-serving-instance

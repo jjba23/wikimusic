@@ -507,7 +507,7 @@ action, including the delete that takes it away."
                    [(genre) (get-genre-by-id genre-repo id)]
                    [(article) (get-article-by-id article-repo id)]
                    [else #f])))
-        (when (and row (not (equal? action "delete")))
+        (when row
           (record-revision! #:rc rc
                             #:entity entity
                             #:entity-identifier id

@@ -225,6 +225,8 @@ index and no reason to hide it."
                                (h2 ,(G_ "what you write"))
                                (p ,(G_
                                      "the songs, artists, genres, versions, comments, opinions, artworks and articles this account makes are kept with the account's identifier as their author, so a page can say who wrote it.  Closing an account keeps those rows and their author; it does not delete or orphan them."))
+                               (p ,(G_
+                                     "every change to a page is kept as a version, with the account that made it, and every create, edit, delete and moderation action is recorded in an audit log.  The account's own versions and audit lines are part of the export."))
                                (h2 ,(G_ "cookies"))
                                (p ,(G_
                                      "one HttpOnly session cookie keeps you signed in for seven days, and a few small preferences (the language and how a list is laid out) are kept the same way.  There is no advertising, no third-party analytics and no script that follows a reader to another site."))

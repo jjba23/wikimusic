@@ -832,8 +832,8 @@ exists and that a mail was expected -- can say that it was not."
 ;;; the answer to "can I take my data with me?" that a site asking the public
 ;;; for contributions owes them.
 
-(define (export-rows rc table user-id)
-  "Return TABLE's rows whose creator is USER-ID, ready for JSON."
+(define* (export-rows rc table user-id #:key (column 'created-by))
+  "Return TABLE's rows whose COLUMN names USER-ID, ready for JSON."
   (map (lambda (row)
          (map (lambda (cell)
                 (cons (symbol->string (car cell))
@@ -842,7 +842,7 @@ exists and that a mail was expected -- can say that it was not."
               row))
        (sql-rows rc
                  (sql-select table
-                             #:where `((created-by unquote user-id))))))
+                             #:where (list (list column user-id))))))
 
 (define (export-object rc user)
   "Return the export of USER's own rows, as `scm->json-string' takes it."
@@ -886,7 +886,11 @@ exists and that a mail was expected -- can say that it was not."
       (artist_artworks . ,(list->vector (export-rows rc 'artist_artworks
                                                      user-id)))
       (genre_artworks . ,(list->vector (export-rows rc 'genre_artworks
-                                                    user-id))))))
+                                                    user-id)))
+      (revisions . ,(list->vector (export-rows rc 'entity_revisions
+                                               user-id)))
+      (audit . ,(list->vector (export-rows rc 'audit_log user-id
+                                           #:column 'actor))))))
 
 (get "/me/export.json"
      #:i18n '(cookie "lang")

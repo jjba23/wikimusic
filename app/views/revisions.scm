@@ -69,9 +69,12 @@
                                                  (G_ "history")
                                                  entity-name))
                                       (div (@ (class "wm-list-tools"))
-                                           (a (@ (href ,base)
-                                                 (class "wm-button-quiet"))
-                                              ,(G_ "back to the page"))))
+                                           ,@(if base
+                                               (list
+                                                `(a (@ (href ,base)
+                                                       (class "wm-button-quiet"))
+                                                    ,(G_ "back to the page")))
+                                               '())))
                                  (p ,(G_ "every version of this page, newest first; opening one shows what it said then"))
                                  ,@(if (null? cards)
                                      `((p (@ (class "wm-account-note"))
@@ -97,9 +100,12 @@
                                          (a (@ (href ,history-base)
                                                (class "wm-button-quiet"))
                                             ,(G_ "all versions"))
-                                         (a (@ (href ,base)
-                                               (class "wm-button-quiet"))
-                                            ,(G_ "current page"))))
+                                         ,@(if base
+                                             (list
+                                              `(a (@ (href ,base)
+                                                     (class "wm-button-quiet"))
+                                                  ,(G_ "current page")))
+                                             '())))
                                (article (@ (class "wm-account"))
                                         (dl (@ (class "wm-facts"))
                                             ,@(map (lambda (field)

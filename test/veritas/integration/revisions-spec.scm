@@ -77,8 +77,13 @@
   (let ((hash (hash-password password)))
     (sql! instance
           (format #f
-                  "insert into users (identifier, email, password, salt, permissions, username, state) values ('u-owner', 'owner@example.org', '~a', '', '(wikimusic:song-create wikimusic:artist-create wikimusic:genre-create)', 'owner', 'active'), ('u-other', 'other@example.org', '~a', '', '(wikimusic:song-create wikimusic:artist-create wikimusic:genre-create)', 'other', 'active'), ('u-mod', 'mod@example.org', '~a', '', '(wikimusic:moderate)', 'mod', 'active');"
-                  hash hash hash))))
+                  "insert into users (identifier, email, password, salt, permissions, username, state) values ('u-owner', 'owner@example.org', '~a', '', '(wikimusic:song-create wikimusic:song-delete wikimusic:artist-create wikimusic:genre-create)', 'owner', 'active'), ('u-other', 'other@example.org', '~a', '', '(wikimusic:song-create wikimusic:artist-create wikimusic:genre-create)', 'other', 'active'), ('u-mod', 'mod@example.org', '~a', '', '(wikimusic:moderate)', 'mod', 'active');"
+                  hash hash hash))
+    ;; A page made before revisions were kept: its history has no stored
+    ;; version, so the current row is shown as version one; the delete that
+    ;; follows records it, so the last version survives the page.
+    (sql! instance
+          "insert into songs (identifier, display_name, created_by, visibility_status, created_at) values ('song-seed', 'Seeded song', 'u-owner', 0, '1700000000');")))
 
 (define owner-cookie (make-parameter #f))
 (define other-cookie (make-parameter #f))
@@ -143,6 +148,29 @@
                          "select count(*) from entity_revisions where entity = 'song' and entity_identifier = '~a'"
                          identifier)))))))
 
+(define seeded-suite
+  (suite "A page made before revisions"
+    (test "its current row is version one, and a delete keeps it"
+      (let ((before (get-with-cookie "/songs/uuid/song-seed/history" #f)))
+        (assert-equal #:name "the history is served"
+          #:expect 200
+          #:got (and before (car before)))
+        (assert-true (contains? (caddr before) "Seeded song")
+          #:name "with the current row as version one"))
+      (assert-equal #:name "the owner deletes it"
+        #:expect 302
+        #:got (post-status (owner-cookie) "/songs/uuid/song-seed/delete" ""))
+      (let ((after (get-with-cookie "/songs/uuid/song-seed/history" #f)))
+        (assert-equal #:name "the history survives the delete"
+          #:expect 200
+          #:got (and after (car after)))
+        (assert-true (contains? (caddr after) "Seeded song")
+          #:name "and still says what the page said"))
+      (let ((version (get-with-cookie "/songs/uuid/song-seed/history/1" #f)))
+        (assert-equal #:name "and version one is still readable"
+          #:expect 200
+          #:got (and version (car version)))))))
+
 (define audit-suite
   (suite "The audit log"
     (test "a moderator reads the create and the edits"
@@ -187,4 +215,4 @@
                         (song-body "Third name" "third description"))
            (parameterize ((song-id identifier))
              (veritas-run accounts-suite history-suite refusal-suite
-                          audit-suite))))))))
+                          seeded-suite audit-suite))))))))
