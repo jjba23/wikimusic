@@ -72,6 +72,7 @@
                                 strong-password?
                                 preferred-password-algorithm
                                 permissions-from-column
+                                permissions->column
                                 all-permissions
                                 default-contributor-permissions
                                 grantable-permissions
@@ -269,6 +270,10 @@ there is no session to speak of."
 ;;; written before this change carry a quasiquote in front of the list, which
 ;;; `read' sees as the inert datum it is, so it is unwrapped rather than
 ;;; refused and nobody loses their permissions to a migration.
+;;;
+;;; `permissions->column' is the other half: the one writer of that format, so
+;;; the sign-in route, the account forms and the REST API all put a list on file
+;;; that `permissions-from-column' reads back the same way.
 
 (define (datum-second datum)
   "Return the second element of DATUM, or the empty list when there is none."
@@ -331,6 +336,15 @@ the empty list when the column is empty or cannot be read."
                   [(string? permission) (string->symbol permission)]
                   [else #f]))
               (or permissions '())))
+
+(define (permissions->column permissions)
+  "Return PERMISSIONS, symbols or their string names, as the users' column text.
+
+This is the one writer of the permissions column, and its answer is a Scheme
+list that `permissions-from-column' reads back as data.  An empty list is
+written as `()', so a holder granted nothing and one whose column was never
+filled in read the same."
+  (format #f "~s" (permission-list permissions)))
 
 (define (grantable-permissions actor)
   "Return the permissions a session holding ACTOR may give to an account.

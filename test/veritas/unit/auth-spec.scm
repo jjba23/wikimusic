@@ -262,7 +262,23 @@ shape `generate-token' reads."
                "wikimusic:song-create"))
       (assert-equal #:name "a string"
         #:expect '()
-        #:got (permissions-from-column "\"all\"")))))
+        #:got (permissions-from-column "\"all\"")))
+    (test "a column the site writes reads back as it was written"
+      ;; `permissions->column' is the one writer of the column, so what it
+      ;; puts on file -- from the sign-in route, the account forms or the
+      ;; REST API -- is what the reader above gets back.
+      (assert-equal #:name "the permissions an account was granted"
+        #:expect '(wikimusic:song-create wikimusic:artist-create)
+        #:got (permissions-from-column
+               (permissions->column '(wikimusic:song-create
+                                      wikimusic:artist-create))))
+      (assert-equal #:name "an account granted nothing"
+        #:expect '()
+        #:got (permissions-from-column (permissions->column '())))
+      (assert-equal #:name "a name the API sent as a JSON string"
+        #:expect '(wikimusic:song-create)
+        #:got (permissions-from-column
+               (permissions->column '("wikimusic:song-create")))))))
 
 ;; A session may hand out only what it holds.  The super grant is the one
 ;; exception: its holder may give any permission, which is what makes it

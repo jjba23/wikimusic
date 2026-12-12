@@ -49,6 +49,7 @@
   #:use-module ((wikimusic auth)
                 #:select (authorized-payload verify-password hash-password
                                              permissions-from-column
+                                             permissions->column
                                              may-grant-permissions?
                                              session-token-validity-seconds
                                              session-cookie-name))
@@ -442,15 +443,6 @@ here answered every write with a 500."
 (define (int-attr key value)
   "Return an alist entry for KEY when VALUE is an integer."
   (if (integer? value) (list (cons key value)) '()))
-
-(define (stored-permissions permissions)
-  "Return PERMISSIONS, a list of strings or symbols, as the column's text."
-  (format #f "~s"
-          (map (lambda (permission)
-                 (if (symbol? permission)
-                   permission
-                   (string->symbol (format #f "~a" permission))))
-               (or permissions '()))))
 
 (define (set-session-cookie! rc token)
   (remember-cookie! rc session-cookie-name token
@@ -1816,7 +1808,7 @@ here answered every write with a 500."
                                  (cons 'username username)
                                  (cons 'email email)
                                  (cons 'permissions
-                                       (stored-permissions
+                                       (permissions->column
                                         (user-input-permissions body))))
                            (if (non-empty-string? password)
                              (list (cons 'password (hash-password password)))
@@ -1829,7 +1821,7 @@ here answered every write with a 500."
        (text-attr 'username (user-patch-username body))
        (text-attr 'email email)
        (if (list? permissions)
-         (list (cons 'permissions (stored-permissions permissions)))
+         (list (cons 'permissions (permissions->column permissions)))
          '())
        (if (non-empty-string? password)
          (list (cons 'password (hash-password password)))
