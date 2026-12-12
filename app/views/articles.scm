@@ -317,22 +317,32 @@ That is what its reader typed, the name of the account it was written from, or
                                            #:user-alist user-alist))
                  comments)))
          (actions
-          (if can-edit?
-            (list
-             `(div (@ (class ,(mk-class '(flex flex-row flex-wrap gap-2 my-2))))
-                   (a (@ (href ,(format #f "/articles/uuid/~a/edit" identifier))
-                         (class ,(mk-class '(no-underline))))
-                      ,(button (G_ "edit article")))
-                   (form (@ (method POST)
-                            (action ,(format #f "/articles/uuid/~a/delete" identifier)))
-                         ,(button (G_ "delete article")
-                                  #:type 'submit
-                                  #:on-click "return confirm('delete this article?')"
-                                  #:background '(bg-redwood-700)
-                                  #:color '(text-stone-100)
-                                  #:hover-background '(hover:bg-redwood-900
-                                                       dark:hover:bg-redwood-500)))))
-            '())))
+          (list
+           `(div (@ (class ,(mk-class '(flex flex-row flex-wrap gap-2 my-2))))
+                 (a (@ (href ,(format #f "/articles/uuid/~a/history"
+                                      identifier))
+                       (class ,(mk-class '(no-underline))))
+                    ,(button (G_ "history")))
+                 ,@(if can-edit?
+                     (list
+                      `(a (@ (href ,(format #f
+                                            "/articles/uuid/~a/edit"
+                                            identifier))
+                             (class ,(mk-class '(no-underline))))
+                          ,(button (G_ "edit article")))
+                      `(form (@ (method POST)
+                                (action ,(format #f
+                                                 "/articles/uuid/~a/delete"
+                                                 identifier)))
+                             ,(button (G_ "delete article")
+                                      #:type 'submit
+                                      #:on-click
+                                      "return confirm('delete this article?')"
+                                      #:background '(bg-redwood-700)
+                                      #:color '(text-stone-100)
+                                      #:hover-background '(hover:bg-redwood-900
+                                                           dark:hover:bg-redwood-500))))
+                     '())))))
     (html-template G_
                    #:is-logged-in is-logged-in
                    #:title page-title
@@ -485,4 +495,9 @@ That is what its reader typed, the name of the account it was written from, or
                                        (class ,(mk-class '(no-underline))))
                                     ,(button (G_ "back to article")))
                                  ,(wm-page-heading "dark:text-stone-300 font-light font-sans hg-leading-display text-3xl text-onyx-300" (G_ "edit article"))
+                                 (p (a (@ (href ,(format #f
+                                                         "/articles/uuid/~a/history"
+                                                         identifier))
+                                          (class "wm-button-quiet"))
+                                       ,(G_ "history")))
                                  ,(article-form G_ #:article article))))))

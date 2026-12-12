@@ -23,6 +23,26 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.30.0 (2026-12-12)
+
+** Added
+
+- Every create and every edit of a song, an artist, a genre or an article is a
+  revision.  =entity_revisions= keeps the whole row as it was written, as JSON,
+  numbered from 1 for each page; the newest revision is the current row and the
+  older ones are opened from =/songs/uuid/:uuid/history= (and the same under
+  =/artists=, =/genres= and =/articles=), newest first, with a page for each
+  version showing what the page said then.  The history is public and linked
+  from the edit page, a delete keeps the last version, and an edit made through
+  the REST API is a revision too.
+
+- =audit_log= and =/audit=: one line per action -- create, edit, delete, hide,
+  restore, suspend or report -- naming the actor, the action and the row, shown
+  to a moderator and written through =(wikimusic log)= as well.
+
+- =/me/settings= is linked from =/me=, and the accounts page shows the last
+  sign-in (the =last_seen_at= column) next to the join date.
+
 * v1.29.0 (2026-12-12)
 
 ** Added

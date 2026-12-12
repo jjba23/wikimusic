@@ -1641,7 +1641,12 @@ unchanged.  Everything else a page is built from is text."
                                           (assq-ref x
                                                     'identifier))))
                         ,(icon-button #:icon 'pencil
-                                      #:content (G_ "edit"))))
+                                      #:content (G_ "edit")))
+                     (a (@ (href ,(format #f "/~as/uuid/~a/history" entity
+                                          (assq-ref x
+                                                    'identifier))))
+                        ,(icon-button #:icon 'clock-counter-clockwise
+                                      #:content (G_ "history"))))
                 ,maybe-description
                 ;; The row's own bookkeeping -- how often the page was read,
                 ;; when it was written, by whom, under which identifier -- is

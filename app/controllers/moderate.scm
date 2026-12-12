@@ -30,6 +30,7 @@
   (wikimusic auth)
   (wikimusic limits)
   (wikimusic log)
+  (wikimusic revisions)
   (wikimusic sqlite util)
   (wikimusic sqlite user)
   (wikimusic domain user)
@@ -198,11 +199,14 @@ holds neither `wikimusic:moderate' nor the super grant gets the 403 page."
                                            #:where `((identifier unquote
                                                                  identifier)))
                                #:name "moderate-comment")
-                 (log-info! "moderation: ~a set ~a comment ~a ~a of ~a"
-                            (assoc-ref session 'owner-id)
-                            (if hidden? "hidden" "visible")
-                            entity identifier
-                            (or (display-name-of rc entity identifier) ""))
+                 (record-audit! #:rc rc
+                                #:actor (assoc-ref session 'owner-id)
+                                #:action (if hidden? "hide" "restore")
+                                #:entity (symbol->string entity)
+                                #:entity-identifier identifier
+                                #:detail (or (display-name-of rc entity
+                                                             identifier)
+                                             ""))
                  (redirect-to rc
                               (string->uri (format #f
                                                    "~a/moderate/comments"
@@ -253,13 +257,12 @@ holds neither `wikimusic:moderate' nor the super grant gets the 403 page."
                                            #:where `((identifier unquote
                                                                  identifier)))
                                #:name "moderate-account")
-                 (log-info! "moderation: ~a set account ~a ~a~a"
-                            (assoc-ref session 'owner-id)
-                            identifier state
-                            (if (and suspended?
-                                  (not (string-null? reason)))
-                              (format #f " (~a)" reason)
-                              ""))
+                 (record-audit! #:rc rc
+                                #:actor (assoc-ref session 'owner-id)
+                                #:action (if suspended? "suspend" "restore")
+                                #:entity "account"
+                                #:entity-identifier identifier
+                                #:detail (if suspended? reason ""))
                  (redirect-to rc
                               (string->uri (format #f
                                                    "~a/moderate/accounts"
@@ -312,8 +315,12 @@ holds neither `wikimusic:moderate' nor the super grant gets the 403 page."
                                               (created-at unquote
                                                           (current-time))))
                                 #:name "report-comment")
-                  (log-info! "moderation: ~a reported comment ~a of ~a (~a)"
-                             reporter identifier entity reason)))
+                  (record-audit! #:rc rc
+                                 #:actor reporter
+                                 #:action "report"
+                                 #:entity (symbol->string entity)
+                                 #:entity-identifier identifier
+                                 #:detail reason)))
               (redirect-to rc
                            (string->uri
                             (format #f "~a~a"

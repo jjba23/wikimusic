@@ -27,6 +27,7 @@
   (wikimusic sqlite external-source)
   (wikimusic domain song)
   (wikimusic sqlite song)
+  (wikimusic revisions)
   ;; `sql-execute!' is the one runner these edit routes reach for when a
   ;; row has to be rewritten in place; it lives with the other runners.
   (wikimusic sqlite util))
@@ -65,6 +66,22 @@
                                                               (params rc
                                                                       "uuid"))))
                             #:name "edit-artist")
+              (let ((row (get-artist-by-id (make-sqlite-artist-repository rc)
+                                           (params rc "uuid"))))
+                (record-revision! #:rc rc
+                                  #:entity 'artist
+                                  #:entity-identifier (params rc "uuid")
+                                  #:row row
+                                  #:actor (assoc-ref (session-payload rc)
+                                                     'owner-id))
+                (record-audit! #:rc rc
+                               #:actor (assoc-ref (session-payload rc)
+                                                  'owner-id)
+                               #:action "edit"
+                               #:entity "artist"
+                               #:entity-identifier (params rc "uuid")
+                               #:detail (or (assq-ref row 'display-name)
+                                            "")))
               (redirect-to rc
                            (string->uri (format #f
                                                 "~a/artists/uuid/~a?notify-title=~a"
@@ -248,6 +265,19 @@
                (views . 0)
                (created-at unquote (current-time))))
 
+            (let ((row (get-artist-by-id (make-sqlite-artist-repository rc)
+                                         new-uuid)))
+              (record-revision! #:rc rc
+                                #:entity 'artist
+                                #:entity-identifier new-uuid
+                                #:row row
+                                #:actor user-identifier)
+              (record-audit! #:rc rc
+                             #:actor user-identifier
+                             #:action "create"
+                             #:entity "artist"
+                             #:entity-identifier new-uuid
+                             #:detail (or (assq-ref row 'display-name) "")))
             (redirect-to rc
                          (string->uri (format #f "~a/artists/uuid/~a"
                                               (current-myhost) new-uuid))
@@ -480,6 +510,13 @@
               (delete-entity-with-children #:rc rc
                                            #:entity 'artist
                                            #:entity-identifier (params rc "uuid"))
+              (record-audit! #:rc rc
+                             #:actor (assoc-ref (session-payload rc)
+                                                'owner-id)
+                             #:action "delete"
+                             #:entity "artist"
+                             #:entity-identifier (params rc "uuid")
+                             #:detail (or (assq-ref row 'display-name) ""))
               (redirect-to rc
                            (string->uri (format #f
                                                 "~a/artists?deleted=true~a"

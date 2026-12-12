@@ -251,6 +251,16 @@
                                  #:body (G_ "it can no longer be signed in to"))]
                 [else
                  (let* ((user-identifier (assq-ref user 'identifier))
+                        ;; A successful sign-in is the activity the accounts
+                        ;; page shows: a write here rather than one per request.
+                        (_ (sql-execute! rc
+                                         (sql-update 'users
+                                                     `((last-seen-at unquote
+                                                                     (current-time)))
+                                                     #:where `((identifier
+                                                                unquote
+                                                                user-identifier)))
+                                         #:name "record-last-seen"))
                         ;; The permissions column decides what this session
                         ;; may do, so it is read as data -- never evaluated.
                         (permissions (permissions-from-column (assq-ref user

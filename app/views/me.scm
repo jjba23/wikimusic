@@ -119,6 +119,9 @@ permission, which the order they are written in does not change."
                                                          ,(G_
                                                            "go to user management")))
                                                    '())
+                                               (a (@ (href "/me/settings")
+                                                     (class "wm-button-quiet"))
+                                                  ,(G_ "account settings"))
                                                (a (@ (href "/articles/new")
                                                      (class "wm-button-quiet"))
                                                   ,(G_ "write an article"))

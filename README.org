@@ -999,17 +999,39 @@ what it holds, and the super grant may give anything.
   moderator; every read path that shows a comment filters on =0=, so a hidden
   comment is gone from the page and still in this list, where it can be
   restored.  =0= is visible and =1= is hidden; that is the whole of the scale.
-- =/moderate/accounts= lists the accounts with their state and the day they were
-  made.  Suspending one writes =state = 'suspended'= and a reason, and moves
-  =sessions_valid_from= to now, which ends every session it had.  The reason is
-  shown the next time the account tries to sign in.  Restoring it writes
-  =active= and clears the reason.
+- =/moderate/accounts= lists the accounts with their state, the last time they
+  signed in and the day they were made.  Suspending one writes =state =
+  'suspended'= and a reason, and moves =sessions_valid_from= to now, which ends
+  every session it had.  The reason is shown the next time the account tries to
+  sign in.  Restoring it writes =active= and clears the reason.
 - Every comment carries a *report* control, open to readers signed in or not.
   One report per reader and comment is kept in =comment_reports=; the reporter
   is the account's identifier with a session and =anonymous:<address>= without
   one.  The moderation list shows the reasons a comment was reported for.
 - Every moderation action writes a line with =(wikimusic log)= naming the
   moderator, the action and the row, so an operator can see who did what.
+
+------
+
+* Revision history and the audit log
+:PROPERTIES:
+:CUSTOM_ID: revision-history-and-the-audit-log
+:END:
+
+Every create and every edit of a song, an artist, a genre or an article is a
+revision.  =entity_revisions= holds the whole row as it was written, as JSON,
+numbered from 1 for each page; the newest revision is the current row and the
+older ones are what the history opens.  The history is public, under the page it
+belongs to -- =/songs/uuid/:uuid/history=, and the same under =/artists=,
+=/genres= and =/articles= -- newest first, and opening a version shows the
+fields the page said at that moment.  The edit page links to it.  An edit made
+through the REST API is a revision too, and so is a delete: the row is kept so
+the last version is not lost with the page.
+
+=audit_log= is the other half: one line per action, naming the actor, the action
+(=create=, =edit=, =delete=, =hide=, =restore=, =suspend= or =report=), the row
+and when.  =/audit= shows the newest 200 to a moderator, and every line also
+goes through =(wikimusic log)=, so it reaches the deployment's stream.
 
 ------
 

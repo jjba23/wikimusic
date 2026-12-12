@@ -35,6 +35,7 @@
   (wikimusic sqlite article)
   (wikimusic domain article-comment)
   (wikimusic sqlite article-comment)
+  (wikimusic revisions)
   (app views articles))
 
 ;; A page of the list holds twenty articles: enough to fill a screen without
@@ -121,6 +122,20 @@
                                           (cons 'visibility-status 0)
                                           (cons 'created-at (current-time))
                                           (cons 'views 0)))
+                    (let ((row (get-article-by-id
+                                (make-sqlite-article-repository rc)
+                                identifier)))
+                      (record-revision! #:rc rc
+                                        #:entity 'article
+                                        #:entity-identifier identifier
+                                        #:row row
+                                        #:actor created-by)
+                      (record-audit! #:rc rc
+                                     #:actor created-by
+                                     #:action "create"
+                                     #:entity "article"
+                                     #:entity-identifier identifier
+                                     #:detail display-name))
                     (redirect-to rc
                                  (format #f "/articles/uuid/~a"
                                          identifier)
@@ -210,6 +225,22 @@
                                             ""))
                          (cons 'contents contents)
                          (cons 'last-edited-at (current-time))))
+                  (let ((row (get-article-by-id
+                              (make-sqlite-article-repository rc)
+                              article-id)))
+                    (record-revision! #:rc rc
+                                      #:entity 'article
+                                      #:entity-identifier article-id
+                                      #:row row
+                                      #:actor (assoc-ref (session-payload rc)
+                                                         'owner-id))
+                    (record-audit! #:rc rc
+                                   #:actor (assoc-ref (session-payload rc)
+                                                      'owner-id)
+                                   #:action "edit"
+                                   #:entity "article"
+                                   #:entity-identifier article-id
+                                   #:detail display-name))
                   (redirect-to rc
                                (format #f "/articles/uuid/~a" article-id)
                                #:status 302))))))))
@@ -233,6 +264,14 @@
             (delete-article-by-id
              (make-sqlite-article-repository rc)
              article-id)
+            (record-audit! #:rc rc
+                           #:actor (assoc-ref (session-payload rc)
+                                              'owner-id)
+                           #:action "delete"
+                           #:entity "article"
+                           #:entity-identifier article-id
+                           #:detail (or (assq-ref article 'display-name)
+                                        ""))
             (redirect-to rc "/articles" #:status 302)))))
 
 ;; The one write on this site a reader needs no account for.

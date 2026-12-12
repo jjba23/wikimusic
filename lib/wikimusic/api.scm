@@ -58,6 +58,7 @@
                 #:select (may-mutate? remember-cookie! forget-cookie!))
   #:use-module (wikimusic env)
   #:use-module (wikimusic guitarpro)
+  #:use-module (wikimusic revisions)
   #:use-module (wikimusic sqlite util)
   #:use-module (wikimusic domain song)
   #:use-module (wikimusic domain artist)
@@ -493,6 +494,33 @@ here answered every write with a 500."
 
     (define (protected needed handler)
       (protected-handler (lambda () (require-session rc needed)) handler))
+
+    (define (record-change! session entity id action)
+      "Record the revision and the audit line for an entity write.
+
+The row is read after a create or an edit and before a delete, so a revision is
+only written while the row still exists; the audit line is written for every
+action, including the delete that takes it away."
+      (let ((row (case entity
+                   [(song) (get-song-by-id song-repo id)]
+                   [(artist) (get-artist-by-id artist-repo id)]
+                   [(genre) (get-genre-by-id genre-repo id)]
+                   [(article) (get-article-by-id article-repo id)]
+                   [else #f])))
+        (when (and row (not (equal? action "delete")))
+          (record-revision! #:rc rc
+                            #:entity entity
+                            #:entity-identifier id
+                            #:row row
+                            #:actor (assoc-ref session 'owner-id)))
+        (record-audit! #:rc rc
+                       #:actor (assoc-ref session 'owner-id)
+                       #:action action
+                       #:entity (symbol->string entity)
+                       #:entity-identifier id
+                       #:detail (or (and row
+                                      (column row 'display-name))
+                                    ""))))
 
     (define (row-by-id table columns id)
       (let ((rows (sql-rows rc
@@ -948,6 +976,7 @@ here answered every write with a 500."
                                                       'genre-identifier
                                                       id genre-id owner)))
                                  (or (song-input-genre-ids body) '()))
+                       (record-change! session 'song id "create")
                        (song-detail id)))))))
 
     (define (update-song session args)
@@ -984,6 +1013,7 @@ here answered every write with a 500."
                                                     (append attrs
                                                             (list (cons 'last-edited-at
                                                                         (api-timestamp))))))
+                               (record-change! session 'song id "edit")
                                (song-detail id))))))]))))
 
     (define (delete-song session args)
@@ -993,6 +1023,7 @@ here answered every write with a 500."
             [(not row) (json-error 404 "not-found" "No such song")]
             [(owner-denied session (column row 'created-by))]
             [else
+              (record-change! session 'song id "delete")
               (delete-song-by-id song-repo id)
               (no-content)]))))
 
@@ -1014,6 +1045,7 @@ here answered every write with a 500."
                                              (cons 'created-at (api-timestamp)))
                                        (text-attr 'description
                                                   (artist-input-description body))))
+                       (record-change! session 'artist id "create")
                        (artist-detail id)))))))
 
     (define (update-artist session args)
@@ -1039,6 +1071,7 @@ here answered every write with a 500."
                                                       (append attrs
                                                               (list (cons 'last-edited-at
                                                                           (api-timestamp))))))
+                               (record-change! session 'artist id "edit")
                                (artist-detail id))))))]))))
 
     (define (delete-artist session args)
@@ -1048,6 +1081,7 @@ here answered every write with a 500."
             [(not row) (json-error 404 "not-found" "No such artist")]
             [(owner-denied session (column row 'created-by))]
             [else
+              (record-change! session 'artist id "delete")
               (delete-artist-by-id artist-repo id)
               (no-content)]))))
 
@@ -1069,6 +1103,7 @@ here answered every write with a 500."
                                             (cons 'created-at (api-timestamp)))
                                       (text-attr 'description
                                                  (genre-input-description body))))
+                       (record-change! session 'genre id "create")
                        (genre-detail id)))))))
 
     (define (update-genre session args)
@@ -1094,6 +1129,7 @@ here answered every write with a 500."
                                                      (append attrs
                                                              (list (cons 'last-edited-at
                                                                          (api-timestamp))))))
+                               (record-change! session 'genre id "edit")
                                (genre-detail id))))))]))))
 
     (define (delete-genre session args)
@@ -1103,6 +1139,7 @@ here answered every write with a 500."
             [(not row) (json-error 404 "not-found" "No such genre")]
             [(owner-denied session (column row 'created-by))]
             [else
+              (record-change! session 'genre id "delete")
               (delete-genre-by-id genre-repo id)
               (no-content)]))))
 
@@ -1656,6 +1693,7 @@ here answered every write with a 500."
                          (if (string? (article-input-video-url body))
                            (list (cons 'video-url (article-input-video-url body)))
                            '())))
+                       (record-change! session 'article id "create")
                        (article-detail id)))))))
 
     (define (article-comment-attrs id body article-id created-by typed-name)

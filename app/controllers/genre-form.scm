@@ -27,6 +27,7 @@
   (wikimusic sqlite opinion)
   (wikimusic domain external-source)
   (wikimusic sqlite external-source)
+  (wikimusic revisions)
   ;; `sql-execute!' is the one runner these edit routes reach for when a
   ;; row has to be rewritten in place; it lives with the other runners.
   (wikimusic sqlite util))
@@ -63,6 +64,22 @@
                                                               (params rc
                                                                       "uuid"))))
                             #:name "edit-genre")
+              (let ((row (get-genre-by-id (make-sqlite-genre-repository rc)
+                                          (params rc "uuid"))))
+                (record-revision! #:rc rc
+                                  #:entity 'genre
+                                  #:entity-identifier (params rc "uuid")
+                                  #:row row
+                                  #:actor (assoc-ref (session-payload rc)
+                                                     'owner-id))
+                (record-audit! #:rc rc
+                               #:actor (assoc-ref (session-payload rc)
+                                                  'owner-id)
+                               #:action "edit"
+                               #:entity "genre"
+                               #:entity-identifier (params rc "uuid")
+                               #:detail (or (assq-ref row 'display-name)
+                                            "")))
               (redirect-to rc
                            (string->uri (format #f
                                                 "~a/genres/uuid/~a?notify-title=~a"
@@ -193,6 +210,19 @@
                (views . 0)
                (created-at unquote (current-time))))
 
+            (let ((row (get-genre-by-id (make-sqlite-genre-repository rc)
+                                        new-uuid)))
+              (record-revision! #:rc rc
+                                #:entity 'genre
+                                #:entity-identifier new-uuid
+                                #:row row
+                                #:actor user-identifier)
+              (record-audit! #:rc rc
+                             #:actor user-identifier
+                             #:action "create"
+                             #:entity "genre"
+                             #:entity-identifier new-uuid
+                             #:detail (or (assq-ref row 'display-name) "")))
             (redirect-to rc
                          (string->uri (format #f "~a/genres/uuid/~a"
                                               (current-myhost) new-uuid))
@@ -472,6 +502,13 @@
               (delete-entity-with-children #:rc rc
                                            #:entity 'genre
                                            #:entity-identifier (params rc "uuid"))
+              (record-audit! #:rc rc
+                             #:actor (assoc-ref (session-payload rc)
+                                                'owner-id)
+                             #:action "delete"
+                             #:entity "genre"
+                             #:entity-identifier (params rc "uuid")
+                             #:detail (or (assq-ref row 'display-name) ""))
               (redirect-to rc
                            (string->uri (format #f
                                                 "~a/genres?deleted=true~a"

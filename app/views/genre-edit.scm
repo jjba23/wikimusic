@@ -66,6 +66,14 @@
                                                                                                                                            (assq-ref genre
                                                                                                                                                      'display-name)))
                              (wm-page-heading "dark:text-stone-300 font-light font-sans hg-leading-display text-3xl text-onyx-300" (G_ "new genre"))))
+                     ,@(if (assq-ref genre 'identifier)
+                         `((p (a (@ (href ,(format #f
+                                                   "/genres/uuid/~a/history"
+                                                   (assq-ref genre
+                                                              'identifier)))
+                                     (class "wm-button-quiet"))
+                                ,(G_ "history"))))
+                         '())
                      (details (summary (@ (class ,(mk-class '(font-black
                                                               text-onyx-300
                                                               dark:text-stone-300

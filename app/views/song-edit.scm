@@ -217,6 +217,13 @@ already linked, which the page shows whole rather than as identifiers."
                           ,(if song-id
                              (wm-page-heading "dark:text-stone-300 font-light font-sans hg-leading-display text-3xl text-onyx-300" (format #f "~a: ~a" (G_ "editing song") (assq-ref song 'display-name)))
                              (wm-page-heading "dark:text-stone-300 font-light font-sans hg-leading-display text-3xl text-onyx-300" (G_ "new song"))))
+                     ,@(if song-id
+                         `((p (a (@ (href ,(format #f
+                                                   "/songs/uuid/~a/history"
+                                                   song-id))
+                                     (class "wm-button-quiet"))
+                                ,(G_ "history"))))
+                         '())
                      ;; The song itself comes first: it is what most visits to
                      ;; this page change, and it used to sit below two artwork
                      ;; panels a contributor had to read past.  A reader who
