@@ -23,6 +23,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.27.4 (2026-12-12)
+
+** Changed
+
+- The =/me= page draws the account as the card the user list is made of: the name, the address, the id, the permissions named one chip each, and when the session lapses.  It printed the permissions column and the session's own answer as the Scheme datums they are stored as, each labelled with where it is kept, and told every reader to sign in again whether or not the two agreed -- that sentence now appears only when the session holds an older answer than the account does, and says what differs.  The row of icon buttons is four quiet buttons, and the sign-in one is gone: a reader of this page is signed in already.
+
 * v1.27.3 (2026-12-12)
 
 ** Changed
