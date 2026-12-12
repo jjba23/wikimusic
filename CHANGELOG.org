@@ -23,6 +23,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.27.2 (2026-12-12)
+
+** Changed
+
+- The song, artist and genre edit pages draw an edit form, a new artwork form, a relation menu or an artwork's edit form only for a session that may post it: the page's maker, or a super account, while the session holds the create grant the route asks for, and an artwork's form only for the account that made that artwork.  A reader who cannot post a form is not shown it, and the ownership suite asks each of the three pages as its owner, as another contributor, and as an account that holds no grant.
+
 * v1.27.1 (2026-12-12)
 
 ** Changed
