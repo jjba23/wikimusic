@@ -52,6 +52,7 @@
                                              permissions-from-column
                                              permissions->column
                                              may-grant-permissions?
+                                             session-token
                                              session-token-validity-seconds
                                              session-cookie-name))
   #:use-module ((wikimusic controller)
@@ -1756,19 +1757,11 @@ action, including the delete that takes it away."
       (let* ((user-id (column row 'identifier))
              (permissions
               (permissions-from-column (column row 'permissions)))
-             (get-owner-details
-              (lambda ()
-                `((id unquote user-id)
-                  (email unquote (column row 'email))
-                  (name unquote (column row 'username))
-                  (permissions unquote permissions))))
-             (token
-              (generate-token
-               #:encryption-key encryption-key
-               #:signing-key signing-key
-               #:token-validity-seconds
-               session-token-validity-seconds
-               #:get-owner-details get-owner-details)))
+             (owner `((id unquote user-id)
+                      (email unquote (column row 'email))
+                      (name unquote (column row 'username))
+                      (permissions unquote permissions)))
+             (token (session-token #:owner owner)))
         (set-session-cookie! rc token)
         (ok (session->jso
              (make-session

@@ -21,7 +21,6 @@
   (wikimusic sqlite user)
   (wikimusic domain user)
   (wikimusic domain article)
-  (bewaking bewaking)
   (uuid generate)
   (app views login))
 
@@ -280,22 +279,16 @@
                                                                   unquote
                                                                   user-identifier)))
                                            #:name "upgrade-password-hash")))
-                        (get-owner-details (lambda ()
-                                             `((id unquote user-identifier)
-                                               (email unquote
-                                                      (assq-ref user
-                                                                'email))
-                                               (name unquote
-                                                     (assq-ref user
-                                                               'username))
-                                               (permissions unquote
-                                                            permissions))))
-                        (t (generate-token #:encryption-key encryption-key
-                                           #:signing-key signing-key
-                                           #:token-validity-seconds
-                                           session-token-validity-seconds
-                                           #:get-owner-details
-                                           get-owner-details)))
+                        (owner `((id unquote user-identifier)
+                                 (email unquote
+                                        (assq-ref user
+                                                  'email))
+                                 (name unquote
+                                       (assq-ref user
+                                                 'username))
+                                 (permissions unquote
+                                              permissions)))
+                        (t (session-token #:owner owner)))
                    (remember-cookie! rc session-cookie-name t
                                      #:expires
                                      session-token-validity-seconds)

@@ -23,6 +23,18 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+** Changed
+
+- Sessions and the links the site mails are =BWK5= envelopes.  The channel now
+  carries guile-bewaking 2.3.1, whose current format is the only one its reader
+  accepts, and =(wikimusic auth)= mints every session in one place
+  (=session-token=) with the session's deadline in the envelope's header as
+  well as in the payload it wraps, so the seal is what ends a cookie and not
+  only this site's reading of it.  A deployment upgrading from the previous
+  library ends every open session once, and links already mailed stop working:
+  nothing here reads =BWK3=, and a reader that guessed at a format would be one
+  that could be talked into a downgrade.
+
 ** Fixed
 
 - A mail the mail service refused now says why in the log.  A refused task is an

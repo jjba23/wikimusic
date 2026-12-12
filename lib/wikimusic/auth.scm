@@ -67,6 +67,7 @@
                                 notice-query
                                 remember-cookie! forget-cookie!
                                 password-reset-validity-seconds
+                                session-token
                                 authorized-payload
                                 active-session
                                 back-to-login
@@ -100,6 +101,28 @@
 ;; hour it is good for.
 (define password-reset-validity-seconds
   3600)
+
+(define* (session-token #:key owner (validity session-token-validity-seconds))
+  "Return the sealed session token for OWNER, good for VALIDITY seconds.
+
+OWNER is the account's details in the shape bewaking reads them -- `id',
+`email', `name' and `permissions' -- and this is the one place a session is
+minted, so the sign-in form and the REST API cannot drift into sealing two
+kinds of session.
+
+The token is a BWK5 envelope, and its header carries the deadline as well as
+its payload: the payload's expiry is for this site to read, and the envelope's
+is what a reader that never looked inside would still be refused by, since the
+header is authenticated by the same tag as the body.  The derivation is
+bewaking's default rather than Argon2id: a cookie is opened on every protected
+request, and a memory-hard derivation per request would buy little beside a
+signing key that is already random."
+  (generate-token #:encryption-key encryption-key
+                  #:signing-key signing-key
+                  #:get-owner-details (lambda ()
+                                        owner)
+                  #:token-validity-seconds validity
+                  #:ttl-seconds validity))
 
 ;;; ====== Saying why a request was refused ======
 ;;;

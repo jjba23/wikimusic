@@ -35,23 +35,28 @@ PERMISSIONS carries."
   permissions)
 
 (define (owner-details permissions)
-  "Return a thunk describing a signed-in owner holding PERMISSIONS, in the
-shape `generate-token' reads."
-  (lambda ()
-    (list (cons 'id "8b3f6a1e-1c2d-4e5f-8a9b-0c1d2e3f4a5b")
-          (cons 'email "joe@example.org")
-          (cons 'name "joe")
-          (cons 'permissions permissions))))
+  "Return the details of a signed-in owner holding PERMISSIONS, in the shape
+`session-token' reads."
+  (list (cons 'id "8b3f6a1e-1c2d-4e5f-8a9b-0c1d2e3f4a5b")
+        (cons 'email "joe@example.org")
+        (cons 'name "joe")
+        (cons 'permissions permissions)))
 
 (define* (sealed-token #:key (permissions '(wikimusic:song-create))
                        (validity 3600)
                        (encryption-key encryption-key)
                        (signing-key signing-key))
-  "Return a session token sealed the way the sign-in route seals one."
+  "Return a session token sealed the way the sign-in route seals one.
+
+The keys and the lifetime are overridable because some cases seal a token the
+site would not: one signed with a key it does not hold, or one whose deadline
+is already behind it."
   (generate-token #:encryption-key encryption-key
                   #:signing-key signing-key
-                  #:get-owner-details (owner-details permissions)
-                  #:token-validity-seconds validity))
+                  #:get-owner-details (lambda ()
+                                        (owner-details permissions))
+                  #:token-validity-seconds validity
+                  #:ttl-seconds validity))
 
 (define (fields hash)
   "Return the `$'-separated fields of a stored password HASH."
@@ -411,6 +416,57 @@ shape `generate-token' reads."
                                                  "00000000-0000-0000-0000-000000000000"))
         #:name "nor one signed with another"))))
 
+;;; ====== The token the site mints ======
+;;;
+;;; Two routes mint a session -- the sign-in form and the REST API's login --
+;;; and both ask `session-token' for it, so this is the one place that decides
+;;; what a wikimusic session is: a bewaking BWK5 envelope (`seal-format-version'
+;;; above is the library's own name for it) whose header says when the session
+;;; ends.  The payload carries the same deadline, but a payload is inside the
+;;; seal: the envelope's own expiry is what a reader who ignores the payload
+;;; still cannot get past, and it is authenticated by the cipher tag along with
+;;; the rest of the header.
+
+(define minting-suite
+  (suite "The token the site mints"
+    (test "a session is a BWK5 envelope"
+      (let ((metadata (envelope-metadata #:sealed (session-token
+                                                   #:owner
+                                                   (owner-details
+                                                    default-contributor-permissions)))))
+        (assert-equal #:name "the envelope names the current format"
+          #:expect seal-format-version
+          #:got (assoc-ref metadata
+                           'version))
+        (assert-true (string-prefix? (string-append seal-format-version ".")
+                                     (session-token #:owner
+                                                    (owner-details '())))
+          #:name "and the token text opens with it")))
+    (test "the seal carries the session's own deadline"
+      (let* ((token (session-token #:owner (owner-details '())))
+             (metadata (envelope-metadata #:sealed token))
+             (payload (decrypt-token #:token token
+                                     #:encryption-key encryption-key
+                                     #:signing-key signing-key)))
+        (assert-equal #:name "the envelope expires when the payload does"
+          #:expect (assoc-ref payload 'token-expires-at)
+          #:got (assoc-ref metadata 'expires-at))
+        (assert-equal #:name "and that is the window the cookie is given"
+          #:expect session-token-validity-seconds
+          #:got (- (assoc-ref metadata 'expires-at)
+                   (assoc-ref metadata 'created-at)))))
+    (test "a seal whose deadline has passed is a token nobody reads"
+      ;; The payload is given the same deadline, so this case cannot tell the
+      ;; two expiries apart -- what it proves is that the seal has one at all
+      ;; and that the reader refuses it, which is the whole point of sealing
+      ;; the deadline rather than only writing it inside.
+      (let ((token (session-token #:owner (owner-details '()) #:validity -10)))
+        (assert-true (envelope-expired? #:sealed token)
+          #:name "the seal itself says the session is over")
+        (assert-false (authorized-payload #:token token)
+          #:name "and no session is read out of it")))))
+
 (define (spec)
   (veritas-run password-suite verification-suite permissions-suite
-    grants-suite session-suite))
+    grants-suite session-suite minting-suite))
+
