@@ -23,6 +23,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.27.1 (2026-12-12)
+
+** Changed
+
+- The artist and genre edit pages answer 200 again for a reader who may not add to the page: a missing parenthesis in both views made the owner-only sections an improper list, so the page failed for every non-owner, signed in or not. The ownership suite now requests both pages as their owner and as a contributor who did not make them, because the song page alone was not enough to see it.
+
 * v1.27.0 (2026-12-12)
 
 ** Added
