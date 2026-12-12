@@ -23,6 +23,12 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.27.5 (2026-12-12)
+
+** Changed
+
+- The database connections the site runs on now carry the five-second busy timeout a write waits for a lock with, and a statement SQLite refuses raises instead of being answered as written.  The framework set =busy_timeout= on a single connection and then replaced it before it was ever reused, so every connection ran with a timeout of zero: a write that met another writer failed at once with =database is locked=.  Worse, the framework's status check answered =#t= for that failure, which the site's readers and writers took as a row that was written -- so a busy database could lose a write and redirect as though it had saved.  The settings are installed on the framework's connection hook before the pool is opened, every replacement connection included, and the two runners ask the framework to raise.  The integration suite's database cases, which failed at random under load and made the release gate flaky, are steady now.
+
 * v1.27.4 (2026-12-12)
 
 ** Changed
