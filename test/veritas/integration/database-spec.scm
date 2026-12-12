@@ -155,6 +155,48 @@ statement is written with `format' here the way the schema's own migrations are
       (assert-true (file-exists? (instance-database (current-instance)))
         #:name "wikimusic.db sits in the instance's own directory"))))
 
+;;; What every connection in the pool carries, and what happens when a statement
+;;; is refused.
+;;;
+;;; Both were found the same way: a write that met another writer failed with
+;;; `database is locked' at once instead of waiting, and the framework's own
+;;; `DB-query' -- asked to check a status, and answering the *status* rather than
+;;; raising -- returned #t for the failure, so the caller read it as a written
+;;; row and the next read failed with "Invalid DB connection #t".  A page in
+;;; production lost a write the same way, on a busy database.
+(define settings-suite
+  (suite "The connections the pool opens"
+    (test "every connection waits for a lock instead of failing at once"
+      (let* ((poolsize (get-conf '(db poolsize)))
+             (timeouts
+              (let loop ((left poolsize) (seen '()))
+                (if (zero? left)
+                    (reverse seen)
+                    (let ((conn (get-conn-from-pool!)))
+                      (let ((timeout (assoc-ref
+                                      (car (DB-get-all-rows
+                                            (DB-query conn
+                                                      "PRAGMA busy_timeout;")))
+                                      "timeout")))
+                        (DB-close conn)
+                        (loop (- left 1) (cons timeout seen))))))))
+        (assert-equal #:name "the whole pool was asked"
+          #:expect poolsize
+          #:got (length timeouts))
+        (assert-equal #:name "and no connection answers zero"
+          #:expect '()
+          #:got (filter (lambda (timeout) (not (equal? timeout 5000)))
+                        timeouts))))
+
+    (test "a statement SQLite refuses raises rather than being reported as written"
+      (assert-true (catch #t
+                     (lambda ()
+                       (write! "a statement SQLite refuses"
+                               "select * from a table that is not there")
+                       #f)
+                     (lambda args #t))
+        #:name "the runner raises"))))
+
 (define (spec)
   (call-with-database
    (lambda (instance)
@@ -162,7 +204,11 @@ statement is written with `format' here the way the schema's own migrations are
                     (current-conf-file (instance-conf instance)))
        ;; The framework reads its configuration and opens the pool from it;
        ;; both are what `art work' does before it serves anything, so the
-       ;; cases below run on the pool a request would be handed.
+       ;; cases below run on the pool a request would be handed.  The settings
+       ;; every connection carries are installed first, which is where `ENTRY'
+       ;; installs them too.
        (init-config)
+       (prepare-connections!)
        (init-DB)
-       (veritas-run round-trip-suite recycled-suite location-suite)))))
+       (veritas-run round-trip-suite recycled-suite location-suite
+                    settings-suite)))))

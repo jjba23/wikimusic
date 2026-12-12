@@ -33,12 +33,15 @@
   #:use-module (kracht prelude)
   #:use-module (kracht sql)
   #:use-module (artanis db)
+  ;; `add-hook!' is how the framework's connection hook is registered on.
+  #:use-module (artanis utils)
   #:use-module (wikimusic log)
   #:export (sql-query->dbi-sql order-by-clauses
                                sql-order-by-sql
                                attrs->row
                                sql-log?
                                log-sql
+                               prepare-connections!
                                db-read
                                db-write
                                sql-rows
@@ -170,6 +173,44 @@ rather than an empty insert."
     (when (null? row)
       (error "attrs->row: none of the given columns is present" attrs)) row))
 
+;;; ====== What every connection carries ======
+;;;
+;;; `init-connection-pool' switches the database to WAL on one connection and
+;;; hands it back: `journal_mode' belongs to the file, but `busy_timeout' and
+;;; `synchronous' belong to the connection, and the one connection it primed is
+;;; replaced rather than reused -- it recycled a connection whose PRAGMA was
+;;; never read to the end, which the pool's own reset refuses.  So every
+;;; connection this process was handed had no busy timeout at all, and a write
+;;; that met another writer failed at once with `database is locked' instead of
+;;; waiting the five seconds a deployment asks for.
+;;;
+;;; The framework runs a hook for each connection as it creates one, and it is
+;;; called before the pool is filled, so registering this on it is what gives
+;;; every connection the settings -- at pool init, and for any connection the
+;;; pool makes later to replace one it could not clean.
+;;;
+;;; The rows a PRAGMA answers are read rather than left hanging: a connection
+;;; recycled with a statement still open is a connection the pool replaces.
+
+(define (connection-settings conn)
+  "Give CONN the busy timeout and synchronous mode a deployment runs with."
+  (for-each (lambda (pragma) (DB-get-all-rows (DB-query conn pragma)))
+            '("PRAGMA busy_timeout = 5000;"
+              "PRAGMA synchronous = NORMAL;")))
+
+(define (prepare-connections!)
+  "Register the connection settings on the framework's own connection hook."
+  ;; The hook is the framework's seam, not one of its exports, so it is reached
+  ;; by name; an Artanis that no longer keeps one leaves the connections as it
+  ;; made them rather than failing the server at startup.
+  (let ((hook (catch #t
+                (lambda ()
+                  (module-ref (resolve-module '(artanis db))
+                              '*DB-conn-init-hook*))
+                (lambda args #f))))
+    (when hook
+      (add-hook! hook connection-settings))))
+
 ;;; ====== Running statements ======
 
 (define (db-read conn)
@@ -180,7 +221,7 @@ symbols."
     (let ((sql (sql-query->dbi-sql query)))
       (log-sql name sql)
       (let ((rows (map sql-row->scheme-alist
-                       (DB-get-all-rows (DB-query conn sql)))))
+                       (DB-get-all-rows (DB-query conn sql #:check? #f)))))
         (log-sql (format #f "~a (rows)" name)
                  (format #f "~a rows"
                          (length rows))) rows))))
@@ -191,7 +232,12 @@ A statement SQLite refuses raises Artanis' 500 error, as it should."
   (lambda (name query)
     (let ((sql (sql-query->dbi-sql query)))
       (log-sql name sql)
-      (DB-query conn sql))))
+      ;; `check?' is the framework's, and its default is not "check and raise":
+      ;; a refused statement is printed and the status itself -- `#t' -- is
+      ;; answered, which a caller reads as a row that was written.  Asked not to
+      ;; check, the framework raises with the reason, and a write that did not
+      ;; happen says so.
+      (DB-query conn sql #:check? #f))))
 
 ;;; The two runners above are curried on the connection, because a repository
 ;;; holds one connection for its lifetime.  A controller has no repository to

@@ -46,6 +46,13 @@
 
  ;; Put whatever you want to be called before server initilization here
 
+ ;; The settings every database connection has to carry -- the busy timeout a
+ ;; write waits for a lock with -- are registered on the framework's own
+ ;; connection hook, so they are on the pool the server opens below and on any
+ ;; connection it replaces later (see `(wikimusic sqlite util)').
+ (use-modules (wikimusic sqlite util))
+ (prepare-connections!)
+
  ;; `sf2' is here for the SoundFont a stored Guitar Pro tab is played back
  ;; with: artanis serves a static file only when its extension is named in this
  ;; list, and a SoundFont is served to the page the way a font or an image is.
