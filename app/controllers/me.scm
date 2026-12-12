@@ -205,7 +205,7 @@ them, so the conversion happens once here instead of in each of them."
                           (username unquote username)
                           (email unquote email)
                           (permissions unquote
-                                       (format #f "`~s" permissions)))))
+                                       (permissions->column permissions)))))
                  (u (string-keyed
                        (get-user-by-id (make-sqlite-user-repository rc)
                                        new-id))))
@@ -278,8 +278,8 @@ them, so the conversion happens once here instead of in each of them."
                                               `((username unquote username)
                                                 (email unquote email)
                                                 (permissions unquote
-                                                             (format #f "~s"
-                                                                     permissions)))
+                                                             (permissions->column
+                                                              permissions)))
                                               #:where `((identifier unquote
                                                                     (params rc
                                                                             "identifier"))))

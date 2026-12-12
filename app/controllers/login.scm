@@ -324,7 +324,7 @@
                               (username unquote username)
                               (email unquote email)
                               (password unquote (hash-password password))
-                              (permissions . "()")
+                              (permissions unquote (permissions->column '()))
                               (state . "pending")
                               (created-at unquote (current-time))))
                ;; The account exists whether or not the mail leaves; a sender
@@ -359,8 +359,8 @@
                           (sql-update 'users
                                       `((state . "active")
                                         (permissions unquote
-                                                     (format #f "~s"
-                                                             default-contributor-permissions))
+                                                     (permissions->column
+                                                      default-contributor-permissions))
                                         (verified-at unquote (current-time)))
                                       #:where `((identifier unquote user-id)))
                           #:name "verify-email-address")

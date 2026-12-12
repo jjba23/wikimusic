@@ -22,9 +22,13 @@
                           #:key genre
                           artworks
                           external-sources
-                          ;; Whether the session may add a row to this genre's
-                          ;; page: its maker, or a super account.
+                          ;; Whether the session may write to this page: its
+                          ;; maker, or a super account, while the session also
+                          ;; holds the grant the route asks for.
                           (owner? #f)
+                          ;; The artworks whose edit form this session may use,
+                          ;; decided one row at a time.
+                          (editable-artworks '())
                           is-logged-in)
   (let* ((arts (map (lambda (a)
                       `(div (figure (@ (class ,(mk-class '(py-3 sm:w-32))))
@@ -32,70 +36,24 @@
                                             (class ,(mk-class '(rounded-xl)))
                                             (src ,(uri-decode (assq-ref a
                                                                         'content-url))))))
-                            ,(artwork-form G_
-                                           #:entity 'genre
-                                           #:entity-identifier (assq-ref genre
-                                                                         'identifier)
-                                           #:artwork-identifier (assq-ref a
-                                                                          'identifier)
-                                           #:content-url (uri-decode (assq-ref
-                                                                      a
-                                                                      'content-url))
-                                           #:content-caption (assoc-ref-or-empty-str
-                                                              a
-                                                              'content-caption)
-                                           #:order-value (assq-ref a
-                                                                   'order-value))))
+                            ,(if (member (assq-ref a 'identifier)
+                                         editable-artworks)
+                                 (artwork-form G_
+                                                #:entity 'genre
+                                                #:entity-identifier (assq-ref genre
+                                                                              'identifier)
+                                                #:artwork-identifier (assq-ref a
+                                                                               'identifier)
+                                                #:content-url (uri-decode (assq-ref
+                                                                           a
+                                                                           'content-url))
+                                                #:content-caption (assoc-ref-or-empty-str
+                                                                   a
+                                                                   'content-caption)
+                                                #:order-value (assq-ref a
+                                                                        'order-value))
+                                 '())))
                     artworks))
-         ;; The forms that add a row to this page are offered only to the
-         ;; session that may use them: the page's maker, or a super account.
-         ;; The routes refuse anyone else (see `guard-owner').
-         (owner-sections
-          (if owner?
-              `(,(hr)
-                (details (summary (@ (class ,(mk-class '(font-black
-                                                          text-onyx-300
-                                                          dark:text-stone-300
-                                                          text-md
-                                                          cursor-pointer)))))
-                         ,(G_ "new artwork")
-                         ,(artwork-form G_
-                                        #:entity 'genre
-                                        #:entity-identifier (assq-ref
-                                                             genre
-                                                             'identifier)))
-                ,(hr)
-                (details (summary (@ (class ,(mk-class '(font-black
-                                                          text-onyx-300
-                                                          dark:text-stone-300
-                                                          text-md
-                                                          cursor-pointer)))))
-                         ,(G_ "editing external sources")
-                         ,(external-sources-form G_
-                                                 #:entity 'genre
-                                                 #:entity-identifier (assq-ref
-                                                                      genre
-                                                                      'identifier)
-                                                 #:external-sources-identifier
-                                                 (assq-ref external-sources
-                                                           'identifier)
-                                                 #:wikipedia-url (uri-decode
-                                                                  (assoc-ref-or-empty-str
-                                                                   external-sources
-                                                                   'wikipedia-url))
-                                                 #:spotify-url (uri-decode
-                                                                (assoc-ref-or-empty-str
-                                                                 external-sources
-                                                                 'spotify-url))
-                                                 #:youtube-url (uri-decode
-                                                                (assoc-ref-or-empty-str
-                                                                 external-sources
-                                                                 'youtube-url))
-                                                 #:soundcloud-url (uri-decode
-                                                                   (assoc-ref-or-empty-str
-                                                                    external-sources
-                                                                    'soundcloud-url)))))
-              '()))
          (body `(div (@ (class ,(mk-class '(px-2 py-4))))
                      (div (@ (class ,(mk-class '(py-3))))
                           ,(if (assq-ref genre
@@ -112,23 +70,56 @@
                                                               cursor-pointer))))
                                        ,(G_ "edit artworks"))
                               ,arts)
-                     ,(hr)
-                     (details (@ (open true))
-                              (summary (@ (class ,(mk-class '(font-black
-                                                              text-onyx-300
-                                                              dark:text-stone-300
-                                                              text-md
-                                                              cursor-pointer))))
-                                       ,(G_ "editing genre"))
-                              ,(genre-form G_
-                                           #:identifier (assq-ref genre
-                                                                  'identifier)
-                                           #:display-name (assq-ref genre
-                                                                    'display-name)
-                                           #:description (assoc-ref-or-empty-str
+                     ,@(owner-section G_ owner? (G_ "editing genre")
+                                      #:open? #t
+                                      #:body (genre-form G_
+                                                         #:identifier (assq-ref
+                                                                      genre
+                                                                      'identifier)
+                                                         #:display-name (assq-ref
+                                                                        genre
+                                                                        'display-name)
+                                                         #:description
+                                                         (assoc-ref-or-empty-str
                                                           genre
                                                           'description)))
-                     ,@owner-sections)))
+                     ,@(owner-section G_ owner? (G_ "new artwork")
+                                      #:body (artwork-form G_
+                                                           #:entity 'genre
+                                                           #:entity-identifier
+                                                           (assq-ref genre
+                                                                     'identifier)))
+                     ,@(owner-section G_ owner? (G_ "editing external sources")
+                                      #:body (external-sources-form G_
+                                                                    #:entity 'genre
+                                                                    #:entity-identifier
+                                                                    (assq-ref
+                                                                     genre
+                                                                     'identifier)
+                                                                    #:external-sources-identifier
+                                                                    (assq-ref
+                                                                     external-sources
+                                                                     'identifier)
+                                                                    #:wikipedia-url
+                                                                    (uri-decode
+                                                                     (assoc-ref-or-empty-str
+                                                                      external-sources
+                                                                      'wikipedia-url))
+                                                                    #:spotify-url
+                                                                    (uri-decode
+                                                                     (assoc-ref-or-empty-str
+                                                                      external-sources
+                                                                      'spotify-url))
+                                                                    #:youtube-url
+                                                                    (uri-decode
+                                                                     (assoc-ref-or-empty-str
+                                                                      external-sources
+                                                                      'youtube-url))
+                                                                    #:soundcloud-url
+                                                                    (uri-decode
+                                                                     (assoc-ref-or-empty-str
+                                                                      external-sources
+                                                                      'soundcloud-url)))))))
     (html-template G_
                    #:is-logged-in is-logged-in
                    #:title "Edit a genre · WikiMusic"

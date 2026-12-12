@@ -9,6 +9,7 @@
   (web uri)
   (wikimusic controller)
   (ice-9 string-fun)
+  (srfi srfi-1)
   (wikimusic env)
   (wikimusic auth)
   (wikimusic domain)
@@ -291,14 +292,30 @@
               (artist-repo (make-sqlite-artist-repository rc))
               (artist (entity-or-404 (get-artist-by-id artist-repo artist-id)
                                      "artist" artist-id))
-              ;; The forms that add a row to this page are the maker's, or a
-              ;; super account's; the view is told which of the two is asking.
-              (owner? (may-mutate? #:session (session-payload rc)
-                                   #:created-by (assq-ref artist 'created-by)))
+              ;; A form that writes to this page is for its maker, or a super
+              ;; account, while the session also holds the grant the route
+              ;; asks for; the view is told whether both are true.
+              (can-edit? (may-edit? #:rc rc
+                                    #:created-by (assq-ref artist
+                                                           'created-by)
+                                    #:permission 'wikimusic:artist-create))
               (external-source-repo (make-sqlite-external-source-repository rc))
               (artworks (get-artworks-by-entity-ids artwork-repo
                                                     'artist
                                                     (list artist-id)))
+              ;; An artwork's edit form is for the session that made that
+              ;; row, so each is decided on its own.
+              (editable-artworks
+               (if can-edit?
+                   (map (lambda (a)
+                          (assq-ref a 'identifier))
+                        (filter (lambda (a)
+                                  (may-edit? #:rc rc
+                                             #:created-by (assq-ref a
+                                                                    'created-by)
+                                             #:permission 'wikimusic:artist-create))
+                                artworks))
+                   '()))
               (e (get-external-sources-by-entity-ids external-source-repo
                                                      'artist
                                                      (list artist-id)))
@@ -312,7 +329,9 @@
                                                  #:artworks artworks
                                                  #:external-sources
                                                  external-sources
-                                                 #:owner? owner?
+                                                 #:owner? can-edit?
+                                                 #:editable-artworks
+                                                 editable-artworks
                                                  #:is-logged-in (:cookies-value
                                                                  rc
                                                                  "x-bewaking-wikimusic")))))))

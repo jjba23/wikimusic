@@ -12,6 +12,7 @@
   (bewaking bewaking)
   (ice-9 string-fun)
   (kracht prelude)
+  (srfi srfi-1)
   (uuid generate)
   (web uri)
   (wikimusic auth)
@@ -356,13 +357,29 @@ a year, for the whole site, and out of reach of a script."
               (song-content-repo (make-sqlite-song-content-repository rc))
               (song (entity-or-404 (get-song-by-id song-repo song-id) "song"
                                    song-id))
-              ;; The forms that add a row to this page are the maker's, or a
-              ;; super account's; the view is told which of the two is asking.
-              (owner? (may-mutate? #:session (session-payload rc)
-                                   #:created-by (assq-ref song 'created-by)))
+              ;; A form that writes to this page is for its maker, or a super
+              ;; account, while the session also holds the grant the route
+              ;; asks for; the view is told whether both are true.
+              (can-edit? (may-edit? #:rc rc
+                                    #:created-by (assq-ref song
+                                                           'created-by)
+                                    #:permission 'wikimusic:song-create))
               (artworks (get-artworks-by-entity-ids artwork-repo
                                                     'song
                                                     (list song-id)))
+              ;; An artwork's edit form is for the session that made that
+              ;; row, so each is decided on its own.
+              (editable-artworks
+               (if can-edit?
+                   (map (lambda (a)
+                          (assq-ref a 'identifier))
+                        (filter (lambda (a)
+                                  (may-edit? #:rc rc
+                                             #:created-by (assq-ref a
+                                                                    'created-by)
+                                             #:permission 'wikimusic:song-create))
+                                artworks))
+                   '()))
 
               (song-contents (get-song-contents-by-song-ids song-content-repo
                                                             (list song-id)))
@@ -411,7 +428,9 @@ a year, for the whole site, and out of reach of a script."
                                                #:all-genres all-genres
                                                #:external-sources
                                                external-sources
-                                               #:owner? owner?
+                                               #:owner? can-edit?
+                                               #:editable-artworks
+                                               editable-artworks
                                                #:is-logged-in (:cookies-value
                                                                rc
                                                                "x-bewaking-wikimusic")))))))

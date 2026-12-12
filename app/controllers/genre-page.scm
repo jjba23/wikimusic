@@ -12,6 +12,7 @@
   (wikimusic controller)
   (wikimusic domain)
   (ice-9 string-fun)
+  (srfi srfi-1)
   (bewaking bewaking)
   (kracht prelude)
   (uuid generate)
@@ -301,10 +302,13 @@
               (genre-repo (make-sqlite-genre-repository rc))
               (genre (entity-or-404 (get-genre-by-id genre-repo genre-id)
                                     "genre" genre-id))
-              ;; The forms that add a row to this page are the maker's, or a
-              ;; super account's; the view is told which of the two is asking.
-              (owner? (may-mutate? #:session (session-payload rc)
-                                   #:created-by (assq-ref genre 'created-by)))
+              ;; A form that writes to this page is for its maker, or a super
+              ;; account, while the session also holds the grant the route
+              ;; asks for; the view is told whether both are true.
+              (can-edit? (may-edit? #:rc rc
+                                    #:created-by (assq-ref genre
+                                                           'created-by)
+                                    #:permission 'wikimusic:genre-create))
               (artwork-repo (make-sqlite-artwork-repository rc))
               (external-source-repo (make-sqlite-external-source-repository rc))
               (e (get-external-sources-by-entity-ids external-source-repo
@@ -315,7 +319,20 @@
                                   '()))
               (artworks (get-artworks-by-entity-ids artwork-repo
                                                     'genre
-                                                    (list genre-id))))
+                                                    (list genre-id)))
+              ;; An artwork's edit form is for the session that made that
+              ;; row, so each is decided on its own.
+              (editable-artworks
+               (if can-edit?
+                   (map (lambda (a)
+                          (assq-ref a 'identifier))
+                        (filter (lambda (a)
+                                  (may-edit? #:rc rc
+                                             #:created-by (assq-ref a
+                                                                    'created-by)
+                                             #:permission 'wikimusic:genre-create))
+                                artworks))
+                   '())))
 
          (response-emit (:mime rc
                                (genre-edit-page (:i18n rc)
@@ -323,7 +340,9 @@
                                                 #:artworks artworks
                                                 #:external-sources
                                                 external-sources
-                                                #:owner? owner?
+                                                #:owner? can-edit?
+                                                #:editable-artworks
+                                                editable-artworks
                                                 #:is-logged-in (:cookies-value
                                                                 rc
                                                                 "x-bewaking-wikimusic")))))))

@@ -108,9 +108,13 @@ already linked, which the page shows whole rather than as identifiers."
                          (all-artists '())
                          (all-genres '())
                          (external-sources '())
-                         ;; Whether the session may add a row to this song's
-                         ;; page: its maker, or a super account.
+                         ;; Whether the session may write to this page: its
+                         ;; maker, or a super account, while the session also
+                         ;; holds the grant the route asks for.
                          (owner? #f)
+                         ;; The artworks whose edit form this session may use,
+                         ;; decided one row at a time.
+                         (editable-artworks '())
                          is-logged-in)
   (let* ((song-id (assq-ref song
                             'identifier))
@@ -123,24 +127,27 @@ already linked, which the page shows whole rather than as identifiers."
                                                         (src ,(uri-decode (assq-ref
                                                                            a
                                                                            'content-url))))))
-                                        ,(artwork-form G_
-                                                       #:entity 'song
-                                                       #:entity-identifier
-                                                       song-id
-                                                       #:artwork-identifier
-                                                       (assq-ref a
-                                                                 'identifier)
-                                                       #:content-url (uri-decode
-                                                                      (assq-ref
-                                                                       a
-                                                                       'content-url))
-                                                       #:content-caption
-                                                       (assoc-ref-or-empty-str
-                                                        a
-                                                        'content-caption)
-                                                       #:order-value (assq-ref
-                                                                      a
-                                                                      'order-value))))
+                                        ,(if (member (assq-ref a 'identifier)
+                                                     editable-artworks)
+                                             (artwork-form G_
+                                                           #:entity 'song
+                                                           #:entity-identifier
+                                                           song-id
+                                                           #:artwork-identifier
+                                                           (assq-ref a
+                                                                     'identifier)
+                                                           #:content-url (uri-decode
+                                                                          (assq-ref
+                                                                           a
+                                                                           'content-url))
+                                                           #:content-caption
+                                                           (assoc-ref-or-empty-str
+                                                            a
+                                                            'content-caption)
+                                                           #:order-value (assq-ref
+                                                                          a
+                                                                          'order-value))
+                                             '()))) 
                                 artworks))
          ;; A form that adds a row to someone's page is offered only to the
          ;; session that may use it: the page's maker, or a super account.  The
@@ -209,27 +216,33 @@ already linked, which the page shows whole rather than as identifiers."
                              (wm-page-heading "dark:text-stone-300 font-light font-sans hg-leading-display text-3xl text-onyx-300" (G_ "new song"))))
                      ;; The song itself comes first: it is what most visits to
                      ;; this page change, and it used to sit below two artwork
-                     ;; panels a contributor had to read past.
-                     ,(editor-section
-                       G_ (G_ "editing song") #t
-                       (song-form G_
-                                  #:identifier song-id
-                                  #:display-name (assq-ref song
-                                                           'display-name)
-                                  #:music-key (assoc-ref-or-empty-str
-                                               song 'music-key)
-                                  #:music-tuning (assoc-ref-or-empty-str
-                                                  song 'music-tuning)
-                                  #:music-creation-date (assoc-ref-or-empty-str
-                                                         song
-                                                         'music-creation-date)
-                                  #:album-name (assoc-ref-or-empty-str
-                                                song 'album-name)
-                                  #:album-info-link
-                                  (assoc-ref-or-empty-str
-                                   song 'album-info-link)
-                                  #:description (assoc-ref-or-empty-str
-                                                 song 'description)))
+                     ;; panels a contributor had to read past.  A reader who
+                     ;; could not post it is not shown it.
+                     ,@(if owner?
+                           (list
+                            (editor-section
+                             G_ (G_ "editing song") #t
+                             (song-form G_
+                                        #:identifier song-id
+                                        #:display-name (assq-ref song
+                                                                 'display-name)
+                                        #:music-key (assoc-ref-or-empty-str
+                                                     song 'music-key)
+                                        #:music-tuning (assoc-ref-or-empty-str
+                                                        song 'music-tuning)
+                                        #:music-creation-date
+                                        (assoc-ref-or-empty-str
+                                         song
+                                         'music-creation-date)
+                                        #:album-name (assoc-ref-or-empty-str
+                                                      song 'album-name)
+                                        #:album-info-link
+                                        (assoc-ref-or-empty-str
+                                         song 'album-info-link)
+                                        #:description
+                                        (assoc-ref-or-empty-str
+                                         song 'description))))
+                           '())
                      ,@relation-sections
                      ,(editor-section G_ (G_ "edit artworks") #f artworks-section)
                      ,@add-sections)))

@@ -45,6 +45,7 @@
                           render-comment
                           render-comments
                           entity-details
+                          owner-section
                           artwork-form
                           org2html
                           raw
@@ -1700,6 +1701,33 @@ unchanged.  Everything else a page is built from is text."
                      ,(button (G_ "post comment")
                               #:type 'submit))
                ,rendered-comments))))
+
+;;; ====== A section only the page's owner sees ======
+;;;
+;;; A song, an artist and a genre each have an editing page, and the forms on it
+;;; -- the row itself, a new artwork, its external sources -- may only be posted
+;;; by the page's maker, or a super account holding the grant the route asks
+;;; for.  A reader who could not post one is not shown it, which is what this
+;;; decides: the page splices the answer, and the empty list leaves the page as
+;;; it would be without the section.  The rule that separates one section from
+;;; the one above it comes with the section, so a page does not repeat it.
+(define* (owner-section G_ owner? title #:key (open? #f) body)
+  "Return TITLE's foldable section holding BODY, or the empty list.
+
+OWNER? is whether this session may post the form BODY draws; when it is false
+the section is not part of the page at all.  OPEN? draws the section unfolded,
+which is how the form a reader came to the page for is shown."
+  (if owner?
+    `((hr)
+      (details ,@(if open? '((@ (open ""))) '())
+               (summary (@ (class ,(mk-class '(font-black
+                                               text-onyx-300
+                                               dark:text-stone-300
+                                               text-md
+                                               cursor-pointer))))
+                        ,(G_ title))
+               ,body))
+    '()))
 
 (define* (artwork-form G_
                        #:key entity

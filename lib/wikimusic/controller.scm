@@ -53,6 +53,7 @@
                        entity-or-404
                        session-payload
                        may-mutate?
+                       may-edit?
                        forbidden
                        guard-owner
                        require-row-owner
@@ -166,6 +167,23 @@ session may change it."
                       'owner-id)
            (equal? (assoc-ref session
                               'owner-id) created-by))))
+
+(define* (may-edit? #:key rc created-by permission)
+  "Return #t when the request in RC may rewrite the row created by CREATED-BY
+under PERMISSION: its maker or a super account, while the session also holds
+PERMISSION, the grant the edit route names.
+
+A view draws a form only for a session this answers #t for, so a reader is
+never shown a form whose submission the route would refuse.  A super account
+without the grant is refused by the route too -- the route counts the grant and
+not the super grant -- so it is refused the form here as well."
+  (let ((session (session-payload rc)))
+    (and session
+         (may-mutate? #:session session #:created-by created-by)
+         (has-needed-permissions? #:needed (list permission)
+                                  #:present (or (assoc-ref session
+                                                           'owner-permissions)
+                                                '())))))
 
 (define (forbidden rc)
   "Answer the request in RC with the 403 page, the same one every other status

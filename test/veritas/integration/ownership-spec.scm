@@ -43,6 +43,9 @@
 (define super-cookie
   (make-parameter #f))
 
+(define reader-cookie
+  (make-parameter #f))
+
 (define password
   "correct horse battery staple")
 
@@ -105,18 +108,32 @@
     (sql! instance
           (format #f
                   "insert into users (identifier, email, password, salt, permissions, username) values ('u-owner', 'owner@example.org', '~a', '', '~a', 'owner'), ('u-other', 'other@example.org', '~a', '', '~a', 'other'), ('u-super', 'super@example.org', '~a', '', '(wikimusic:song-create wikimusic:artist-create wikimusic:genre-create wikimusic:modify-permissions)', 'super');"
-                  hash owner-permissions hash owner-permissions hash))))
+                  hash owner-permissions hash owner-permissions hash))
+    ;; An account that made a page and then holds no grant: the page is still
+    ;; theirs, but every route that writes a row refuses it.
+    (sql! instance
+          (format #f
+                  "insert into users (identifier, email, password, salt, permissions, username) values ('u-reader', 'reader@example.org', '~a', '', '()', 'reader');"
+                  hash))))
 
 ;; One page per case that writes, and one artist and one genre to link to.  The
 ;; pages are made the way the site makes them: a row with a creator, a name and
 ;; a visibility that a reader's page already understands.
 (define (seed-pages! instance)
   (sql! instance
-        "insert into songs (identifier, display_name, created_by, visibility_status, created_at) values ('song-guarded', 'Guarded song', 'u-owner', 0, '1700000000'), ('song-owner', 'Owner song', 'u-owner', 0, '1700000000'), ('song-super', 'Super song', 'u-owner', 0, '1700000000'), ('song-page', 'Page song', 'u-owner', 0, '1700000000'), ('song-edit', 'Old name', 'u-owner', 0, '1700000000');")
+        "insert into songs (identifier, display_name, created_by, visibility_status, created_at) values ('song-guarded', 'Guarded song', 'u-owner', 0, '1700000000'), ('song-owner', 'Owner song', 'u-owner', 0, '1700000000'), ('song-super', 'Super song', 'u-owner', 0, '1700000000'), ('song-page', 'Page song', 'u-owner', 0, '1700000000'), ('song-edit', 'Old name', 'u-owner', 0, '1700000000'), ('song-reader', 'Reader song', 'u-reader', 0, '1700000000');")
   (sql! instance
-        "insert into artists (identifier, display_name, created_by, visibility_status, created_at) values ('artist-guarded', 'Guarded artist', 'u-owner', 0, '1700000000'), ('artist-super', 'Super artist', 'u-owner', 0, '1700000000'), ('artist-pick', 'Pick artist', 'u-owner', 0, '1700000000'), ('11111111-1111-1111-1111-111111111111', 'API artist', 'u-owner', 0, '1700000000');")
+        "insert into artists (identifier, display_name, created_by, visibility_status, created_at) values ('artist-guarded', 'Guarded artist', 'u-owner', 0, '1700000000'), ('artist-super', 'Super artist', 'u-owner', 0, '1700000000'), ('artist-pick', 'Pick artist', 'u-owner', 0, '1700000000'), ('artist-page', 'Page artist', 'u-owner', 0, '1700000000'), ('11111111-1111-1111-1111-111111111111', 'API artist', 'u-owner', 0, '1700000000');")
   (sql! instance
-        "insert into genres (identifier, display_name, created_by, visibility_status, created_at) values ('genre-guarded', 'Guarded genre', 'u-owner', 0, '1700000000'), ('genre-super', 'Super genre', 'u-owner', 0, '1700000000'), ('genre-pick', 'Pick genre', 'u-owner', 0, '1700000000'), ('22222222-2222-2222-2222-222222222222', 'API genre', 'u-owner', 0, '1700000000');"))
+        "insert into genres (identifier, display_name, created_by, visibility_status, created_at) values ('genre-guarded', 'Guarded genre', 'u-owner', 0, '1700000000'), ('genre-super', 'Super genre', 'u-owner', 0, '1700000000'), ('genre-pick', 'Pick genre', 'u-owner', 0, '1700000000'), ('genre-page', 'Page genre', 'u-owner', 0, '1700000000'), ('22222222-2222-2222-2222-222222222222', 'API genre', 'u-owner', 0, '1700000000');")
+  ;; One artwork on each page a case reads, so the edit form for an existing
+  ;; row has an action to find or to miss.
+  (sql! instance
+        "insert into song_artworks (identifier, song_identifier, created_by, visibility_status, content_url, content_caption, order_value, created_at) values ('art-song-page', 'song-page', 'u-owner', 0, 'https://example.org/song.png', 'cover', 1, '1700000000');")
+  (sql! instance
+        "insert into artist_artworks (identifier, artist_identifier, created_by, visibility_status, content_url, content_caption, order_value, created_at) values ('art-artist-page', 'artist-page', 'u-owner', 0, 'https://example.org/artist.png', 'cover', 1, '1700000000');")
+  (sql! instance
+        "insert into genre_artworks (identifier, genre_identifier, created_by, visibility_status, content_url, content_caption, order_value, created_at) values ('art-genre-page', 'genre-page', 'u-owner', 0, 'https://example.org/genre.png', 'cover', 1, '1700000000');"))
 
 (define accounts-suite
   (suite "The accounts the cases sign in as"
@@ -126,7 +143,9 @@
       (assert-true (and (other-cookie) (string? (other-cookie)))
         #:name "the other contributor is signed in")
       (assert-true (and (super-cookie) (string? (super-cookie)))
-        #:name "the super account is signed in"))))
+        #:name "the super account is signed in")
+      (assert-true (and (reader-cookie) (string? (reader-cookie)))
+        #:name "and so is the account that holds no grant"))))
 
 (define refusal-suite
   (suite "A page someone else made"
@@ -268,6 +287,91 @@
         (assert-false (and genre-other
                         (string-contains (cdr genre-other) genre-action))
           #:name "but offers no form that cannot work")))
+
+    (test "the edit forms are hidden from a contributor who did not make the page"
+      (let ((owner-song (get-page (owner-cookie) "/songs/uuid/song-page/edit"))
+            (other-song (get-page (other-cookie) "/songs/uuid/song-page/edit"))
+            (owner-artist (get-page (owner-cookie)
+                                    "/artists/uuid/artist-page/edit"))
+            (other-artist (get-page (other-cookie)
+                                    "/artists/uuid/artist-page/edit"))
+            (owner-genre (get-page (owner-cookie)
+                                   "/genres/uuid/genre-page/edit"))
+            (other-genre (get-page (other-cookie)
+                                   "/genres/uuid/genre-page/edit")))
+        (assert-true (and owner-song
+                       (string-contains (cdr owner-song)
+                                        "/songs/uuid/song-page/edit")
+                       #t)
+          #:name "the owner is offered the song edit form")
+        (assert-false (and other-song
+                        (string-contains (cdr other-song)
+                                         "/songs/uuid/song-page/edit"))
+          #:name "another contributor is not")
+        (assert-true (and owner-song
+                       (string-contains (cdr owner-song)
+                                        "/songs/uuid/song-page/artworks/edit/art-song-page")
+                       #t)
+          #:name "the owner is offered the song's artwork edit form")
+        (assert-false (and other-song
+                        (string-contains (cdr other-song)
+                                         "/songs/uuid/song-page/artworks/edit/art-song-page"))
+          #:name "another contributor is not")
+        (assert-true (and owner-artist
+                       (string-contains (cdr owner-artist)
+                                        "/artists/uuid/artist-page/edit")
+                       #t)
+          #:name "the owner is offered the artist edit form")
+        (assert-false (and other-artist
+                        (string-contains (cdr other-artist)
+                                         "/artists/uuid/artist-page/edit"))
+          #:name "another contributor is not")
+        (assert-true (and owner-artist
+                       (string-contains (cdr owner-artist)
+                                        "/artists/uuid/artist-page/artworks/edit/art-artist-page")
+                       #t)
+          #:name "the owner is offered the artist's artwork edit form")
+        (assert-false (and other-artist
+                        (string-contains (cdr other-artist)
+                                         "/artists/uuid/artist-page/artworks/edit/art-artist-page"))
+          #:name "another contributor is not")
+        (assert-true (and owner-genre
+                       (string-contains (cdr owner-genre)
+                                        "/genres/uuid/genre-page/edit")
+                       #t)
+          #:name "the owner is offered the genre edit form")
+        (assert-false (and other-genre
+                        (string-contains (cdr other-genre)
+                                         "/genres/uuid/genre-page/edit"))
+          #:name "another contributor is not")
+        (assert-true (and owner-genre
+                       (string-contains (cdr owner-genre)
+                                        "/genres/uuid/genre-page/artworks/edit/art-genre-page")
+                       #t)
+          #:name "the owner is offered the genre's artwork edit form")
+        (assert-false (and other-genre
+                        (string-contains (cdr other-genre)
+                                         "/genres/uuid/genre-page/artworks/edit/art-genre-page"))
+          #:name "another contributor is not")))
+
+    (test "an account without the grant is not offered a form on its own page"
+      (let ((page (get-page (reader-cookie) "/songs/uuid/song-reader/edit")))
+        (assert-equal #:name "the page is served"
+          #:expect 200
+          #:got (and page (car page)))
+        (assert-false (and page
+                        (string-contains (cdr page)
+                                         "/songs/uuid/song-reader/edit"))
+          #:name "without the edit form")
+        (assert-false (and page
+                        (string-contains (cdr page)
+                                         "/songs/uuid/song-reader/artworks/new"))
+          #:name "and without a form that could only be refused")
+        (assert-equal #:name "the write that form would make is refused"
+          #:expect 403
+          #:got (post-status (reader-cookie)
+                             "/songs/uuid/song-reader/edit"
+                             "display-name=No&description=No&music-key=C&music-tuning=Standard&music-creation-date=2020&album-name=A&album-info-link="))))
 
     (test "the owner may edit the page they made"
       ;; The edit route reads the song and hands its `created_by' to the same
@@ -435,6 +539,8 @@
                     (other-cookie (sign-in! instance "other@example.org"
                                             password))
                     (super-cookie (sign-in! instance "super@example.org"
-                                            password)))
+                                            password))
+                    (reader-cookie (sign-in! instance "reader@example.org"
+                                             password)))
        (veritas-run accounts-suite refusal-suite allowance-suite super-suite
                     api-suite missing-suite)))))
