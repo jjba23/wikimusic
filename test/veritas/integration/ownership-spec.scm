@@ -231,6 +231,44 @@
         #:got (count-of "song_external_sources" "song_identifier"
                         "song-owner")))
 
+    (test "an artist's page and a genre's page hide their add forms too"
+      (let* ((artist-page (get-page (owner-cookie)
+                                    "/artists/uuid/artist-guarded/edit"))
+             (artist-other (get-page (other-cookie)
+                                     "/artists/uuid/artist-guarded/edit"))
+             (artist-action "/artists/uuid/artist-guarded/artworks/new")
+             (genre-page (get-page (owner-cookie)
+                                   "/genres/uuid/genre-guarded/edit"))
+             (genre-other (get-page (other-cookie)
+                                    "/genres/uuid/genre-guarded/edit"))
+             (genre-action "/genres/uuid/genre-guarded/artworks/new"))
+        (assert-equal #:name "the owner's artist page is served"
+          #:expect 200
+          #:got (and artist-page (car artist-page)))
+        (assert-true (and artist-page
+                       (string-contains (cdr artist-page) artist-action)
+                       #t)
+          #:name "and carries the form that adds an artwork")
+        (assert-equal #:name "the other contributor's artist page is served"
+          #:expect 200
+          #:got (and artist-other (car artist-other)))
+        (assert-false (and artist-other
+                        (string-contains (cdr artist-other) artist-action))
+          #:name "but offers no form that cannot work")
+        (assert-equal #:name "the owner's genre page is served"
+          #:expect 200
+          #:got (and genre-page (car genre-page)))
+        (assert-true (and genre-page
+                       (string-contains (cdr genre-page) genre-action)
+                       #t)
+          #:name "and carries the form that adds an artwork")
+        (assert-equal #:name "the other contributor's genre page is served"
+          #:expect 200
+          #:got (and genre-other (car genre-other)))
+        (assert-false (and genre-other
+                        (string-contains (cdr genre-other) genre-action))
+          #:name "but offers no form that cannot work")))
+
     (test "the owner may edit the page they made"
       ;; The edit route reads the song and hands its `created_by' to the same
       ;; rule; a page's maker is the one account that may change it without

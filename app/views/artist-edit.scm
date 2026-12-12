@@ -98,8 +98,8 @@
                                                  #:soundcloud-url (uri-decode
                                                                    (assoc-ref-or-empty-str
                                                                     external-sources
-                                                                    'soundcloud-url))))
-              '())))
+                                                                    'soundcloud-url)))))
+              '()))
          (body `(div (@ (class ,(mk-class '(px-2 py-4))))
                      (div (@ (class ,(mk-class '(py-3))))
                           ,(if (assq-ref artist
