@@ -18,9 +18,9 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
-* Unreleased
+* v1.32.0 (2026-12-12)
 :PROPERTIES:
-:CUSTOM_ID: unreleased
+:CUSTOM_ID: v1-32-0
 :END:
 
 ** Changed
