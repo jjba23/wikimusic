@@ -12,6 +12,7 @@
   (wikimusic env)
   (wikimusic auth)
   (wikimusic controller)
+  (wikimusic limits)
   (wikimusic sqlite util)
   (wikimusic sqlite user)
   (wikimusic domain user)
@@ -20,8 +21,7 @@
   (uuid generate)
   (wikimusic mail)
   (artanis security nss)
-  (bewaking bewaking)
-  (bewaking password))
+  (bewaking bewaking))
 
 ;; A row is read through the project's own repository, and not through the
 ;; framework's model: a model query hands its values to the driver as
@@ -279,7 +279,15 @@ them, so the conversion happens once here instead of in each of them."
                                                 (email unquote email)
                                                 (permissions unquote
                                                              (permissions->column
-                                                              permissions)))
+                                                              permissions))
+                                                ;; What a session may do is
+                                                ;; sealed into its token, so a
+                                                ;; change here has to end the
+                                                ;; sessions opened before it:
+                                                ;; the account signs in again
+                                                ;; and picks up the new grant.
+                                                (sessions-valid-from unquote
+                                                                     (current-time)))
                                               #:where `((identifier unquote
                                                                     (params rc
                                                                             "identifier"))))
@@ -397,6 +405,16 @@ exists and that a mail was expected -- can say that it was not."
                                  #f))
                (body (body-alist rc))
                (email (assoc-ref body "email"))
+               (address (client-address rc))
+               (address-ok? (take-attempt! 'reset address reset-limit
+                                           reset-window-seconds))
+               (account-key (normalize-email email))
+               ;; Whether this target account still has resets left in the
+               ;; window.  Checked without counting, so an address that is not
+               ;; on file spends the same allowance as one that is.
+               (account-ok? (or (not account-key)
+                              (under-limit? 'reset account-key reset-limit
+                                            reset-window-seconds)))
                ;; The account is read through the project's own repository:
                ;; a model query would hand the value to the driver as a
                ;; parameter, and this deployment's driver cannot bind one.
@@ -411,29 +429,42 @@ exists and that a mail was expected -- can say that it was not."
                          (string-keyed
                            (get-user-by-email (make-sqlite-user-repository rc)
                                               email))))))
-          ;; An address that is not on file is answered exactly like one that
-          ;; is: the same redirect, and no mail.  Asking for a reset used to
-          ;; raise here -- `car' of an empty result -- which turned a typo in
-          ;; the email box into an internal error, and it also said out loud
-          ;; whether an address is registered.
-          (when (not (nil? u))
-            (request-password-reset u))
-          ;; The words are the same whether the address is on file or not, and
-          ;; whether or not the mail was queued -- which is the point: this
-          ;; page cannot be used to ask whether somebody has an account here.
-          ;; A mail that could not be sent is recorded in the log the sender
-          ;; keeps, where an operator can see it.
-          (redirect-to rc
-                       (string->uri (format #f
-                                            "~a/?sent-password-reset=true~a"
-                                            (current-myhost)
-                                            (notice-query #:title (G_
-                                                                   "check your email")
-                                                          #:body (G_
-                                                                  "if an account uses that address, a link to choose a new password is on its way")
-                                                          #:duration-millis
-                                                          8000)))
-                       #:status 302))))
+          ;; A request from an address that is over the hourly limit is refused
+          ;; with the 429 page before anything is read: the route sends mail,
+          ;; and the mail service is what this limit protects.
+          (if (not address-ok?)
+            (too-many-tries rc #:retry-after
+                            (retry-after-seconds 'reset address
+                                                 reset-window-seconds))
+            (begin
+              ;; The target account is counted whether or not it exists, so
+              ;; the form cannot be used to learn which addresses are on file:
+              ;; an address with no account spends the same allowance as one
+              ;; with an account.
+              (when (and account-ok? account-key)
+                (record-attempt! 'reset account-key reset-window-seconds))
+              ;; An address that is not on file is answered exactly like one
+              ;; that is: the same redirect, and no mail.  An account that has
+              ;; spent its allowance is answered the same way and mailed
+              ;; nothing, so a full mailbox is not filled from here either.
+              (when (and account-ok? (not (nil? u)))
+                (request-password-reset u))
+              ;; The words are the same whether the address is on file or not,
+              ;; and whether or not the mail was queued -- which is the point:
+              ;; this page cannot be used to ask whether somebody has an
+              ;; account here.  A mail that could not be sent is recorded in
+              ;; the log the sender keeps, where an operator can see it.
+              (redirect-to rc
+                           (string->uri (format #f
+                                                "~a/?sent-password-reset=true~a"
+                                                (current-myhost)
+                                                (notice-query #:title (G_
+                                                                       "check your email")
+                                                              #:body (G_
+                                                                      "if an account uses that address, a link to choose a new password is on its way")
+                                                              #:duration-millis
+                                                              8000)))
+                           #:status 302))))))
 
 (post "/password/do-reset"
       #:cookies #t
@@ -488,7 +519,15 @@ exists and that a mail was expected -- can say that it was not."
                                             `((password unquote
                                                         (hash-password
                                                          new-password))
-                                              (salt . ""))
+                                              (salt . "")
+                                              ;; A new password ends every
+                                              ;; session opened before this
+                                              ;; moment (see `active-session'),
+                                              ;; including the one that asked
+                                              ;; for the reset; the reply sends
+                                              ;; it to the sign-in page anyway.
+                                              (sessions-valid-from unquote
+                                                                   (current-time)))
                                             #:where `((identifier unquote
                                                                   (assoc-ref
                                                                    sealed-payload

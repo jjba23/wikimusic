@@ -29,6 +29,9 @@
                            ;; The artworks whose edit form this session may
                            ;; use, decided one row at a time.
                            (editable-artworks '())
+                           ;; Whether the session holds the delete grant and
+                           ;; owns the page.
+                           (can-delete? #f)
                            is-logged-in)
   (let* ((artwork-forms (map (lambda (a)
                                `(div (figure (@ (class ,(mk-class '(py-3
@@ -123,7 +126,18 @@
                                                                     (uri-decode
                                                                      (assoc-ref-or-empty-str
                                                                       external-sources
-                                                                      'soundcloud-url)))))))
+                                                                      'soundcloud-url))))
+                     ,@(owner-section
+                        G_ (and can-delete? (assq-ref artist 'identifier) #t)
+                        (G_ "delete this page")
+                        #:body (delete-entity-form
+                                G_
+                                #:entity 'artist
+                                #:entity-identifier (assq-ref artist
+                                                             'identifier)
+                                #:confirmation
+                                (G_
+                                 "delete this artist and everything on it?"))))))
     (html-template G_
                    #:is-logged-in is-logged-in
                    #:title "Edit an artist · WikiMusic"

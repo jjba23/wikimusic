@@ -28,6 +28,7 @@
   (wikimusic env)
   (wikimusic auth)
   (wikimusic controller)
+  (wikimusic limits)
   (wikimusic domain user)
   (wikimusic sqlite user)
   (wikimusic domain article)
@@ -251,6 +252,13 @@
                                         article-id)
                                        "article" article-id))
                (body (body-alist rc))
+               (address (client-address rc))
+               ;; A comment needs no account, so the address is the only thing
+               ;; to count; five in ten minutes is more than a reader needs and
+               ;; less than a flood.
+               (within-limit? (take-attempt! 'article-comment address
+                                             article-comment-limit
+                                             article-comment-window-seconds))
                (session (session-payload rc))
                (created-by (and session (assoc-ref session 'owner-id)))
                (posted-name (and (not created-by)
@@ -271,18 +279,23 @@
                            posted))
                (where (format #f "/articles/uuid/~a#comments"
                               article-id)))
-          (unless (or (honeypot-tripped? body) (not contents))
-            (insert-article-comment
-             (make-sqlite-article-comment-repository rc)
-             (append (list (cons 'identifier (generate-string-uuid))
-                           (cons 'article-identifier article-id)
-                           (cons 'visibility-status 0)
-                           (cons 'contents contents)
-                           (cons 'created-at (current-time)))
-                     (if created-by
-                       (list (cons 'created-by created-by))
-                       '())
-                     (if typed-name
-                       (list (cons 'author-name typed-name))
-                       '()))))
-          (redirect-to rc where #:status 302))))
+          (if (not within-limit?)
+            (too-many-tries rc #:retry-after
+                            (retry-after-seconds 'article-comment address
+                                                 article-comment-window-seconds))
+            (begin
+              (unless (or (honeypot-tripped? body) (not contents))
+                (insert-article-comment
+                 (make-sqlite-article-comment-repository rc)
+                 (append (list (cons 'identifier (generate-string-uuid))
+                               (cons 'article-identifier article-id)
+                               (cons 'visibility-status 0)
+                               (cons 'contents contents)
+                               (cons 'created-at (current-time)))
+                         (if created-by
+                           (list (cons 'created-by created-by))
+                           '())
+                         (if typed-name
+                           (list (cons 'author-name typed-name))
+                           '()))))
+              (redirect-to rc where #:status 302))))))

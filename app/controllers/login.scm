@@ -13,6 +13,7 @@
   (wikimusic mail)
   (web uri)
   (wikimusic auth)
+  (wikimusic limits)
   (wikimusic registration)
   (wikimusic sqlite util)
   (ice-9 string-fun)
@@ -44,6 +45,48 @@
                                                   #:body body
                                                   #:duration-millis 8000)))
                #:status 302))
+
+;;; ====== Counting the tries ======
+;;;
+;;; A sign-in is limited per address and per account, and only a *failed* try
+;;; is counted: a person who knows their password is never slowed down.  The
+;;; two limits are answered differently on purpose.  The address limit is a
+;;; 429 with "too many tries", which says nothing about any account.  The
+;;; account limit is answered with the words a wrong password gets, because a
+;;; different answer there would say that the address has an account -- which
+;;; is exactly what a sign-in form must not say.
+(define (record-sign-in-failure! rc email)
+  "Count a failed sign-in for RC's address and for the account EMAIL names."
+  (let ((address (client-address rc))
+        (account-key (normalize-email email)))
+    (record-attempt! 'sign-in address sign-in-window-seconds)
+    (when account-key
+      (record-attempt! 'sign-in account-key sign-in-window-seconds))))
+
+(define (sign-in-limited? rc email)
+  "Return the answer RC must be given when sign-in is limited, or #f."
+  (let* ((G_ (:i18n rc))
+         (address (client-address rc))
+         (account-key (normalize-email email))
+         (address-ok? (under-limit? 'sign-in address sign-in-limit
+                                    sign-in-window-seconds))
+         (account-ok? (or (not account-key)
+                        (under-limit? 'sign-in account-key sign-in-limit
+                                      sign-in-window-seconds))))
+    (cond
+      [(not address-ok?)
+       (call-with-values (lambda ()
+                           (too-many-tries rc #:retry-after
+                                           (retry-after-seconds 'sign-in address
+                                                                sign-in-window-seconds)))
+                         list)]
+      [(not account-ok?)
+       (call-with-values (lambda ()
+                           (refuse-sign-in rc G_
+                                           #:title (G_ "could not sign you in")
+                                           #:body (G_ "that email and password do not match an account")))
+                         list)]
+      [else #f])))
 
 ;;; ====== Registering ======
 ;;;
@@ -137,10 +180,15 @@
       #:cookies #t
       #:i18n '(cookie "lang")
       (lambda (rc)
-        (let* ((G_ (:i18n rc))
-               (body (body-alist rc))
-               (email (assoc-ref body "email"))
-               (password (assoc-ref body "password"))
+        (let* ((limited (sign-in-limited? rc
+                                          (assoc-ref (body-alist rc)
+                                                     "email"))))
+          (if limited
+            (apply values limited)
+            (let* ((G_ (:i18n rc))
+                   (body (body-alist rc))
+                   (email (assoc-ref body "email"))
+                   (password (assoc-ref body "password"))
                ;; An empty body -- a submit button on its own, a client that
                ;; posted nothing -- asks about no address at all, and no
                ;; address is no account, which is the answer below.
@@ -159,9 +207,11 @@
           ;; are answered with the same sentence, so the form cannot be used
           ;; to ask which addresses have accounts here.
           (if (not u)
-            (refuse-sign-in rc G_
-                            #:title (G_ "could not sign you in")
-                            #:body (G_ "that email and password do not match an account"))
+            (begin
+              (record-sign-in-failure! rc email)
+              (refuse-sign-in rc G_
+                              #:title (G_ "could not sign you in")
+                              #:body (G_ "that email and password do not match an account")))
             (let* ((user u)
                    (stored-hash (assq-ref user 'password))
                    (stored-salt (assq-ref user 'salt))
@@ -177,6 +227,7 @@
                    (state (or (assoc-ref user 'state) "active")))
               (cond
                 [(not password-ok?)
+                 (record-sign-in-failure! rc email)
                  (refuse-sign-in rc G_
                                  #:title (G_ "could not sign you in")
                                  #:body (G_ "that email and password do not match an account"))]
@@ -240,7 +291,7 @@
                                                                             "signed in")
                                                                    #:body (G_
                                                                            "welcome back; you may now add and edit songs"))))
-                                #:status 302))]))))))
+                                #:status 302))]))))))))
 
 (get "/logout"
      #:mime 'xml
@@ -282,6 +333,7 @@
                (password (assoc-ref body "password"))
                (confirm (assoc-ref body "confirm-password"))
                (repository (make-sqlite-user-repository rc))
+               (address (client-address rc))
                (existing (and email
                               (get-user-by-email repository email))))
           (cond
@@ -315,7 +367,18 @@
             [existing
              (registration-answer rc G_)]
             [else
-             (let ((identifier (generate-string-uuid)))
+             ;; A submission that would make an account is the one counted: a
+             ;; mistyped password, a name that is refused, a filled trap and an
+             ;; address that is already used cost nothing, so a person
+             ;; correcting the form is not locked out for trying.  The count is
+             ;; taken here, before the write, so the sixth new address in an
+             ;; hour is refused before it makes a row or sends a mail.
+             (if (not (take-attempt! 'register address register-limit
+                                     register-window-seconds))
+               (too-many-tries rc #:retry-after
+                               (retry-after-seconds 'register address
+                                                    register-window-seconds))
+               (let ((identifier (generate-string-uuid)))
                ;; No permission is granted here, and none is ever read from
                ;; this form: a new account starts pending, holds nothing, and
                ;; becomes active only when the address is confirmed.
@@ -332,7 +395,7 @@
                ;; out again from the form below.
                (send-verification-mail
                 (get-user-by-id repository identifier))
-               (registration-answer rc G_))]))))
+               (registration-answer rc G_)))]))))
 
 ;; The link a mail carries.  An unusable link is never a server fault: an
 ;; expired one, an edited one, one for an account that has since gone -- each
@@ -409,12 +472,21 @@
       (lambda (rc)
         (let* ((G_ (:i18n rc))
                (body (body-alist rc))
+               (address (client-address rc))
+               (within-limit? (take-attempt! 'verify-resend address
+                                             verify-resend-limit
+                                             verify-resend-window-seconds))
                (email (normalize-email (assoc-ref body "email")))
                (repository (make-sqlite-user-repository rc))
                (user (and email
                           (get-user-by-email repository email))))
-          (when (and user
-                     (string=? "pending"
-                               (or (assoc-ref user 'state) "")))
-            (send-verification-mail user))
-          (registration-answer rc G_))))
+          (if (not within-limit?)
+            (too-many-tries rc #:retry-after
+                            (retry-after-seconds 'verify-resend address
+                                                 verify-resend-window-seconds))
+            (begin
+              (when (and user
+                         (string=? "pending"
+                                   (or (assoc-ref user 'state) "")))
+                (send-verification-mail user))
+              (registration-answer rc G_))))))

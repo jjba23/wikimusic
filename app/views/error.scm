@@ -73,6 +73,15 @@ the thread back up.")
      "the request was still on its way when the server stopped waiting for
 it, so it was left unread and nothing was changed.  sending it again
 usually settles it.")
+    ;; The page a limited route answers with before it does any work: the
+    ;; headline is the whole of the advice, and the retry-after header says
+    ;; when the window opens again.
+    (429 hourglass
+     (text-onyx-300 dark:text-stone-300)
+     "too many tries; wait a few minutes"
+     "this page is limited to a few attempts in a short while.  nothing was
+sent and nothing was saved; waiting a few minutes and trying again is the
+way to continue.")
     (500 warning
      (text-redwood-700 dark:text-redwood-300)
      "something went wrong on our side"
@@ -127,7 +136,7 @@ there.")))
 ;; a proxy in front of the site -- a 502 while the service restarts, say --
 ;; never reaches this process, so its page is the proxy's to write.
 (define error-statuses
-  '(400 401 403 404 408 500))
+  '(400 401 403 404 408 429 500))
 
 (define (error-links G_)
   "Return the row of links a reader can leave an error page by.

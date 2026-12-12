@@ -39,7 +39,8 @@
                          assets-url
                          asset-address
                          mail-sender-name
-                         mail-sender-address))
+                         mail-sender-address
+                         trusted-proxies))
 
 ;;; ====== Reading the deployment's own module ======
 
@@ -255,3 +256,24 @@ a file."
   "Return the address this instance's mail comes from."
   (config-value 'mail-sender-address
                 #:default "noreply@mail.jointhefreeworld.org"))
+
+;;; ====== The proxies whose word is believed ======
+
+;; A rate limit keyed by client address is only as honest as the address.  The
+;; server sees the socket peer, which is the proxy when the instance runs
+;; behind one, so `X-Forwarded-For' is believed only from the addresses this
+;; deployment names.  Empty by default -- an instance reached directly trusts
+;; no header -- and a deployment behind a reverse proxy names it:
+;;
+;;   (define-public trusted-proxies "127.0.0.1,10.0.0.0/8")
+;;
+;; The entries are compared to the peer address as text; an instance behind
+;; several proxies names each of the ones it actually runs behind.
+(define (trusted-proxies)
+  "Return the peer addresses whose `X-Forwarded-For' this instance believes."
+  (let ((value (config-value 'trusted-proxies
+                             #:default "")))
+    (filter-map (lambda (part)
+                  (let ((trimmed (string-trim-both part)))
+                    (and (not (string-null? trimmed)) trimmed)))
+                (string-split value #\,))))

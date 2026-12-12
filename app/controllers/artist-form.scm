@@ -460,3 +460,39 @@
                            #:rc rc
                            #:happy-flow do-new-external-sources
                            #:unhappy-flow back-to-login)))
+
+;; ====== Deleting the page itself ======
+;;
+;; The routes above take one row off a page; this one takes the page and
+;; everything on it, together with the links other pages keep to it.  It is a
+;; POST and never a link, so nothing deletes by being followed.
+(post "/artists/uuid/:uuid/delete"
+      #:cookies #t
+      #:i18n '(cookie "lang")
+      (lambda (rc)
+        (define (do-delete)
+          (let* ((G_ (:i18n rc))
+                 (row (entity-or-404 (get-artist-by-id (make-sqlite-artist-repository rc)
+                                                       (params rc "uuid"))
+                                     "artist" (params rc "uuid"))))
+            (when (guard-owner #:rc rc
+                               #:created-by (assq-ref row 'created-by))
+              (delete-entity-with-children #:rc rc
+                                           #:entity 'artist
+                                           #:entity-identifier (params rc "uuid"))
+              (redirect-to rc
+                           (string->uri (format #f
+                                                "~a/artists?deleted=true~a"
+                                                (current-myhost)
+                                                (notice-query #:title (G_
+                                                                       "artist deleted")
+                                                              #:body (G_
+                                                                      "the artist and everything on it are gone")
+                                                              #:duration-millis
+                                                              10000)))
+                           #:status 302))))
+        (bewaking-endpoint #:token-name 'x-bewaking-wikimusic
+                           #:needed-permissions '(wikimusic:artist-delete)
+                           #:rc rc
+                           #:happy-flow do-delete
+                           #:unhappy-flow back-to-login)))

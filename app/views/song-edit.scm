@@ -115,6 +115,9 @@ already linked, which the page shows whole rather than as identifiers."
                          ;; The artworks whose edit form this session may use,
                          ;; decided one row at a time.
                          (editable-artworks '())
+                         ;; Whether the session holds the delete grant and owns
+                         ;; the page, which is what draws the delete form.
+                         (can-delete? #f)
                          is-logged-in)
   (let* ((song-id (assq-ref song
                             'identifier))
@@ -245,7 +248,17 @@ already linked, which the page shows whole rather than as identifiers."
                            '())
                      ,@relation-sections
                      ,(editor-section G_ (G_ "edit artworks") #f artworks-section)
-                     ,@add-sections)))
+                     ,@add-sections
+                     ,@(owner-section
+                        G_ (and can-delete? song-id #t)
+                        (G_ "delete this page")
+                        #:body (delete-entity-form
+                                G_
+                                #:entity 'song
+                                #:entity-identifier song-id
+                                #:confirmation
+                                (G_
+                                 "delete this song and everything on it?"))))))
     (html-template G_
                    #:is-logged-in is-logged-in
                    ;; A form is written by a contributor, not read by a

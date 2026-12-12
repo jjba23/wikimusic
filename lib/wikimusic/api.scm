@@ -47,7 +47,8 @@
   #:use-module (kracht prelude)
   #:use-module (bewaking bewaking)
   #:use-module ((wikimusic auth)
-                #:select (authorized-payload verify-password hash-password
+                #:select (authorized-payload active-session
+                                             verify-password hash-password
                                              permissions-from-column
                                              permissions->column
                                              may-grant-permissions?
@@ -386,8 +387,12 @@ not two per song."
   (or (bearer-token rc) (cookie-token rc)))
 
 (define (api-session rc)
-  "Return the session payload RC carries, or #f."
-  (authorized-payload #:token (api-token rc)))
+  "Return the session payload RC carries, or #f.
+
+#f covers every way a request can fail to be a session, including one whose
+account has since been deleted or suspended, or whose token predates the
+account's session cutoff -- the same `active-session' the site's routes read."
+  (active-session #:rc rc #:token (api-token rc)))
 
 (define (require-session rc needed)
   "Return the session and #f, or #f and the response that refuses RC.

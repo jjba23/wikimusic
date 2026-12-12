@@ -309,6 +309,12 @@
                                     #:created-by (assq-ref genre
                                                            'created-by)
                                     #:permission 'wikimusic:genre-create))
+              ;; Taking the page away is the delete grant, and the ownership
+              ;; rule again.
+              (can-delete? (may-edit? #:rc rc
+                                      #:created-by (assq-ref genre
+                                                             'created-by)
+                                      #:permission 'wikimusic:genre-delete))
               (artwork-repo (make-sqlite-artwork-repository rc))
               (external-source-repo (make-sqlite-external-source-repository rc))
               (e (get-external-sources-by-entity-ids external-source-repo
@@ -341,6 +347,7 @@
                                                 #:external-sources
                                                 external-sources
                                                 #:owner? can-edit?
+                                                #:can-delete? can-delete?
                                                 #:editable-artworks
                                                 editable-artworks
                                                 #:is-logged-in (:cookies-value

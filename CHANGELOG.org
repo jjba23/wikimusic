@@ -23,6 +23,47 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.28.0 (2026-12-12)
+
+** Added
+
+- A song, an artist and a genre can be taken away from the site itself.  The
+  edit page draws a confirmation form that posts to =/songs/uuid/:uuid/delete=,
+  =/artists/uuid/:uuid/delete= or =/genres/uuid/:uuid/delete=; the route needs
+  the matching =*-delete= grant and, for everyone but a super account, the
+  page's creator.  The page's own rows -- comments, artworks, versions,
+  opinions, external sources and the links that name it -- go with it in one
+  transaction, and the links other pages kept to it are removed while the pages
+  at the other end of those links stay.  A bare link deletes nothing, another
+  contributor's page is a 403, and a page that is not there is a 404.
+
+- No route that checks a password or sends mail is unlimited.  =(wikimusic
+  limits)= is a fixed-window limiter in this process: sign-in 10 failed tries
+  per 15 minutes per address and per account, registration 5 new accounts an
+  hour (a duplicate, a trapped form or a rejected password costs nothing),
+  password reset 3 an hour per address and target address, a verification
+  resend 3 an hour, and an article comment 5 in 10 minutes.  A limited route answers 429
+  with a =Retry-After= header before it reads a password or asks the mail
+  service anything; the per-account sign-in limit keeps the words a wrong
+  password gets, so the form never says that an address has an account.  The
+  key is the socket peer, or the leftmost =X-Forwarded-For= entry when that
+  peer is one of the deployment's =trusted-proxies=.  A restart clears the
+  counters.
+
+** Fixed
+
+- A deleted, suspended or closed account's cookie no longer keeps writing.  A
+  protected request now reads the account's own row once -- an indexed lookup
+  by its identifier -- and refuses a session whose account is gone or is not
+  =active=, on the site and on the API, ending the cookie as it refuses.  A
+  password reset or a change of permissions writes =sessions_valid_from=, and
+  a token issued before that cutoff is no longer a session, so a reset ends
+  every session that was open when it was asked for.
+
+- The reset page uses the site's own =strong-password?= again, instead of the
+  password tools' one that the controller's imports had shadowed, so a reset
+  no longer fails with "Invalid keyword" before it checks anything.
+
 * v1.27.5 (2026-12-12)
 
 ** Changed

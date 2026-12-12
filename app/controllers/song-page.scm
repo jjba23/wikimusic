@@ -364,6 +364,13 @@ a year, for the whole site, and out of reach of a script."
                                     #:created-by (assq-ref song
                                                            'created-by)
                                     #:permission 'wikimusic:song-create))
+              ;; Taking the page away is the delete grant, and it is the
+              ;; ownership rule again: only the maker, or a super account,
+              ;; may do it.
+              (can-delete? (may-edit? #:rc rc
+                                      #:created-by (assq-ref song
+                                                             'created-by)
+                                      #:permission 'wikimusic:song-delete))
               (artworks (get-artworks-by-entity-ids artwork-repo
                                                     'song
                                                     (list song-id)))
@@ -429,6 +436,7 @@ a year, for the whole site, and out of reach of a script."
                                                #:external-sources
                                                external-sources
                                                #:owner? can-edit?
+                                               #:can-delete? can-delete?
                                                #:editable-artworks
                                                editable-artworks
                                                #:is-logged-in (:cookies-value

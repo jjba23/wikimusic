@@ -452,3 +452,39 @@
                            #:rc rc
                            #:happy-flow do-new-external-sources
                            #:unhappy-flow back-to-login)))
+
+;; ====== Deleting the page itself ======
+;;
+;; The routes above take one row off a page; this one takes the page and
+;; everything on it, together with the links other pages keep to it.  It is a
+;; POST and never a link, so nothing deletes by being followed.
+(post "/genres/uuid/:uuid/delete"
+      #:cookies #t
+      #:i18n '(cookie "lang")
+      (lambda (rc)
+        (define (do-delete)
+          (let* ((G_ (:i18n rc))
+                 (row (entity-or-404 (get-genre-by-id (make-sqlite-genre-repository rc)
+                                                      (params rc "uuid"))
+                                     "genre" (params rc "uuid"))))
+            (when (guard-owner #:rc rc
+                               #:created-by (assq-ref row 'created-by))
+              (delete-entity-with-children #:rc rc
+                                           #:entity 'genre
+                                           #:entity-identifier (params rc "uuid"))
+              (redirect-to rc
+                           (string->uri (format #f
+                                                "~a/genres?deleted=true~a"
+                                                (current-myhost)
+                                                (notice-query #:title (G_
+                                                                       "genre deleted")
+                                                              #:body (G_
+                                                                      "the genre and everything on it are gone")
+                                                              #:duration-millis
+                                                              10000)))
+                           #:status 302))))
+        (bewaking-endpoint #:token-name 'x-bewaking-wikimusic
+                           #:needed-permissions '(wikimusic:genre-delete)
+                           #:rc rc
+                           #:happy-flow do-delete
+                           #:unhappy-flow back-to-login)))

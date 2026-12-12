@@ -46,6 +46,7 @@
                           render-comments
                           entity-details
                           owner-section
+                          delete-entity-form
                           artwork-form
                           org2html
                           raw
@@ -1728,6 +1729,24 @@ which is how the form a reader came to the page for is shown."
                         ,(G_ title))
                ,body))
     '()))
+
+(define* (delete-entity-form G_ #:key entity entity-identifier confirmation)
+  "Return the form that deletes the ENTITY page named ENTITY-IDENTIFIER.
+
+A page leaves by a submitted form and never by a link, so a click that was not
+meant to delete anything deletes nothing.  CONFIRMATION is the sentence above
+the button, and it says what else goes with the page; ENTITY is one of
+wikimusic's own names -- `song', `artist', `genre'."
+  (let ((action (format #f "/~as/uuid/~a/delete" entity entity-identifier)))
+    `((div (@ (class ,(mk-class '(flex flex-col gap-2))))
+           (p (@ (class ,(mk-class '(text-sm
+                                     text-onyx-300
+                                     dark:text-stone-300))))
+              ,confirmation)
+           (form (@ (method POST)
+                    (content-type application/x-www-form-urlencoded)
+                    (action ,action))
+                 (div ,(danger-submit-button (G_ "delete"))))))))
 
 (define* (artwork-form G_
                        #:key entity

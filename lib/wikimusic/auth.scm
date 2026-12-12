@@ -57,11 +57,17 @@
   #:use-module ((bewaking password) #:prefix password:)
   #:use-module (wikimusic env)
   #:use-module (app views error)
+  ;; A protected request asks the account's own row whether the session behind
+  ;; it is still worth anything, so the repository that reads that row is
+  ;; imported beside the token that names it.
+  #:use-module (wikimusic domain user)
+  #:use-module (wikimusic sqlite user)
   #:export (session-cookie-name session-token-validity-seconds
                                 notice-query
                                 remember-cookie! forget-cookie!
                                 password-reset-validity-seconds
                                 authorized-payload
+                                active-session
                                 back-to-login
                                 unauthorized-api-message
                                 bewaking-endpoint
@@ -184,6 +190,69 @@ sign-in page."
                                                     'owner-permissions))
       payload)))
 
+;;; ====== A token is worth what the account behind it is ======
+;;;
+;;; `authorized-payload' opens a token and says who it names, which is all a
+;;; stateless session can say.  It cannot know that the account has since been
+;;; suspended, closed or deleted, or that its password was changed and every
+;;; session opened before that was meant to end.  So a protected request reads
+;;; the account's own row once and asks two more questions of it:
+;;;
+;;; - is the state still `active'?  A missing row is refused like a suspended
+;;;   one, and the same read covers both.
+;;; - was the token made after `sessions_valid_from'?  That column is the cutoff
+;;;   a password reset (and a permission change) writes, so a token sealed
+;;;   before the change is no longer a session.  The token carries its own
+;;;   issue time, so nothing else has to be stored.
+;;;
+;;; The read is `get-user-by-id', one lookup by the primary key, and it is made
+;;; once per protected request.  Every caller gets the same #f for every "no",
+;;; so a route never has to tell a dead session from a permission it lacks.
+
+(define (as-integer value)
+  "Return VALUE as a number when it can be one, and #f otherwise.
+
+A SQLite INTEGER arrives as a number through guile-dbi, but a value written by
+an older row or read through another path may arrive as its text; both are read
+here so a cutoff is never compared as a string."
+  (cond
+    [(integer? value) value]
+    [(string? value) (string->number value)]
+    [else #f]))
+
+(define (session-account rc payload)
+  "Return the users row PAYLOAD names, or #f when it is gone."
+  (let ((identifier (assoc-ref payload 'owner-id)))
+    (and identifier
+      (get-user-by-id (make-sqlite-user-repository rc) identifier))))
+
+(define (session-not-retired? row payload)
+  "Return #t when PAYLOAD was issued after ROW's session cutoff.
+
+An account that has never had a cutoff has nothing to compare, and a token
+without an issue time is left to the expiry check that already admitted it."
+  (let ((cutoff (as-integer (assq-ref row 'sessions-valid-from)))
+        (issued (as-integer (assoc-ref payload 'token-created-at))))
+    (or (not cutoff)
+      (not issued)
+      (< issued cutoff))))
+
+(define* (active-session #:key rc token (needed '()))
+  "Return the session payload TOKEN carries when its account may still act.
+
+This is `authorized-payload' plus the account's own row: the state has to be
+`active', and the token has to be newer than the account's
+`sessions_valid_from' cutoff.  Every other case is the same #f, which is what
+lets a caller treat a deleted account and an expired token alike."
+  (let ((payload (authorized-payload #:token token #:needed needed)))
+    (and payload
+      (let ((row (session-account rc payload)))
+        (and row
+          (string=? (or (assq-ref row 'state) "active")
+                    "active")
+          (session-not-retired? row payload)
+          payload)))))
+
 (define* (bewaking-endpoint #:key token-name
                             needed-permissions
                             happy-flow
@@ -194,10 +263,11 @@ permission in NEEDED-PERMISSIONS, and call UNHAPPY-FLOW with RC otherwise.
 
 TOKEN-NAME is the cookie's *symbol*, while `:cookies-value' looks a cookie up
 by its string name."
-  (let ((who (authorized-payload #:token (:cookies-value rc
-                                                         (symbol->string
-                                                          token-name))
-                                 #:needed needed-permissions)))
+  (let ((who (active-session #:rc rc
+                             #:token (:cookies-value rc
+                                                     (symbol->string
+                                                      token-name))
+                             #:needed needed-permissions)))
     (if who
       (happy-flow)
       (unhappy-flow rc))))
@@ -209,10 +279,11 @@ by its string name."
                                 rc)
   "Like `bewaking-endpoint', but read the token from the request's headers
 instead of a cookie, which suits clients that have no cookie jar."
-  (let ((who (authorized-payload #:token (get-header rc
-                                                     (symbol->string
-                                                      token-name))
-                                 #:needed needed-permissions)))
+  (let ((who (active-session #:rc rc
+                             #:token (get-header rc
+                                                 (symbol->string
+                                                  token-name))
+                             #:needed needed-permissions)))
     (if who
       (happy-flow)
       (unhappy-flow rc))))
@@ -234,17 +305,47 @@ instead of a cookie, which suits clients that have no cookie jar."
 ;; signing in again would hand it the same permissions.  It gets the page that
 ;; says the site refused.
 (define (back-to-login rc)
-  "Answer the request in RC: the site's 403 page when its session opens but
-lacks what the route asks for, and the sign-in page, with the reason, when
-there is no session to speak of."
+  "Answer the request in RC when a session cannot act.
+
+Three answers, and the difference is what the reader can do about it.  A
+session whose account is gone, suspended or closed gets the 403 page and loses
+its cookie: signing in again would not help, because the account may not act.
+A session that opens but was issued before the account's
+`sessions_valid_from' cutoff is dead, and gets the sign-in page with a notice:
+a new sign-in is exactly what it needs.  A session with no token, or one that
+has aged out, is the same dead end and gets the same sign-in page.  A session
+that opens, is live and simply lacks the permission the route asks for is not
+sent to sign in -- that would hand it the same permissions again -- and gets
+the 403 page."
   (let* ((token (:cookies-value rc session-cookie-name))
          (session (and (string? token)
                     (not (string-null? token))
                     (decrypt-token #:token token
                                    #:encryption-key encryption-key
                                    #:signing-key signing-key)))
-         (usable? (and session (token-valid? #:token session))))
+         (usable? (and session (token-valid? #:token session)))
+         (row (and usable? (session-account rc session)))
+         (gone? (and usable?
+                  (or (not row)
+                    (not (string=? (or (assq-ref row 'state) "active")
+                                   "active")))))
+         (retired? (and usable? row (not (session-not-retired? row session)))))
     (cond
+      [gone? (forget-cookie! rc session-cookie-name)
+        (response-emit (error-page-html 403) #:status 403)]
+      [retired? (forget-cookie! rc session-cookie-name)
+        (let ((G_ (:i18n rc)))
+          (redirect-to rc
+                       (string->uri (format #f
+                                            "~a/login?session-ended=true~a"
+                                            (current-myhost)
+                                            (notice-query #:title (G_
+                                                                   "your session has ended")
+                                                          #:body (G_
+                                                                  "sign in again, then send that form once more; nothing was saved")
+                                                          #:duration-millis
+                                                          12000)))
+                       #:status 302))]
       [usable? (response-emit (error-page-html 403)
                               #:status 403)]
       [else (forget-cookie! rc session-cookie-name)

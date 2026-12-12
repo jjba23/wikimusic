@@ -1,0 +1,17 @@
+-- A session is a sealed token whose own issue time travels inside it, and the
+-- server never asks about it while the token is in date.  That is why a
+-- deleted account's cookie, or one issued before a password was changed, used
+-- to keep working for the rest of its seven days.
+--
+-- `sessions_valid_from' is the cutoff that turns the account's own row into
+-- the answer.  A protected request already reads that row -- for the state
+-- that says whether the account may act -- and this column is compared with
+-- the token's own issue time on the same read: a token made before the cutoff
+-- is no longer a session.  Empty (NULL) means no cutoff has ever been set,
+-- which is every account that has not changed its password.
+--
+-- Setting it to the time of the change ends every session that was open then,
+-- which is what a password reset must do; a sign-in after that time has a
+-- later issue time and works.  Nothing has to be stored per session, and an
+-- account with no cutoff reads as before.
+ALTER TABLE "users" ADD COLUMN "sessions_valid_from" INTEGER;

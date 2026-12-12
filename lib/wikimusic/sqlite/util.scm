@@ -45,7 +45,8 @@
                                db-read
                                db-write
                                sql-rows
-                               sql-execute!))
+                               sql-execute!
+                               call-with-transaction))
 
 ;;; ====== Logging ======
 ;;;
@@ -255,3 +256,20 @@ A statement SQLite refuses raises Artanis' 500 error, as it should."
   "Run QUERY as a write in request context RC."
   ((db-write (DB-open rc))
    name query))
+
+(define (call-with-transaction rc thunk)
+  "Run THUNK between BEGIN and COMMIT on the connection RC carries.
+
+`DB-open' answers with the same connection for every statement a request runs,
+so the statements THUNK runs either all land or none do.  A fault rolls the
+transaction back and is raised again, so a caller sees the same error it would
+have seen without the transaction, after nothing was written."
+  (sql-execute! rc "BEGIN" #:name "begin-transaction")
+  (catch #t
+    (lambda ()
+      (let ((answer (thunk)))
+        (sql-execute! rc "COMMIT" #:name "commit-transaction")
+        answer))
+    (lambda (key . args)
+      (sql-execute! rc "ROLLBACK" #:name "rollback-transaction")
+      (apply throw key args))))

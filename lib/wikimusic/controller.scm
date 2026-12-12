@@ -40,6 +40,7 @@
   #:use-module (wikimusic domain comment)
   #:use-module (uuid generate)
   #:use-module (wikimusic auth)
+  #:use-module (wikimusic limits)
   #:use-module (wikimusic env)
   #:use-module (bewaking bewaking)
   #:use-module (app views error)
@@ -59,7 +60,9 @@
                        require-row-owner
                        comment-new
                        comment-edit
-                       comment-delete))
+                       comment-delete
+                       too-many-tries
+                       delete-entity-with-children))
 
 (define* (body-alist rc)
   "Return the parameters in RC's request body as an association list.
@@ -140,14 +143,16 @@ The identifier the lookup was made with, so the log says which one.
 (define* (session-payload rc)
   "Return the session payload the request in RC carries, or #f.
 
-This is the same token `authorized-payload' opens, read again where a route
-needs to know *who* is asking rather than only whether they hold a permission."
+This is the same answer `authorized-payload' gives, read again where a route
+needs to know *who* is asking rather than only whether they hold a permission
+-- and, like `active-session', it is #f when the account behind the token is
+gone, suspended or closed, or when the token predates the account's session
+cutoff.  A view that draws a form from this answer therefore stops drawing it
+the moment the account may no longer post it."
   (let ((token (:cookies-value rc session-cookie-name)))
     (and (string? token)
       (not (string-null? token))
-      (decrypt-token #:token token
-                     #:encryption-key encryption-key
-                     #:signing-key signing-key))))
+      (active-session #:rc rc #:token token))))
 
 (define* (may-mutate? #:key session created-by)
   "Return #t when SESSION may change a row whose `created_by' is CREATED-BY.
@@ -190,6 +195,20 @@ not the super grant -- so it is refused the form here as well."
 is rendered by."
   (response-emit (error-page-html 403)
                  #:status 403))
+
+(define* (too-many-tries rc #:key (retry-after 60))
+  "Answer the request in RC with the 429 page and say when to come back.
+
+RETRY-AFTER is the seconds the answer carries in its `Retry-After' header, so
+a client knows how long the window has left rather than guessing.  Nothing the
+route was about to do has happened: a limited route answers before it checks a
+password or sends a mail."
+  (response-emit (error-page-html 429)
+                 #:status 429
+                 ;; `Retry-After' is a delta-seconds header, and the web
+                 ;; response library validates it as the number it is, not as
+                 ;; the text it is written as.
+                 #:headers `((retry-after . ,retry-after))))
 
 (define* (guard-owner #:key rc created-by)
   "Return #t when the request may change a row created by CREATED-BY, and
@@ -394,3 +413,54 @@ creator, or a holder of the super grant, may take it away (see
   (redirect-to rc
                (string->uri redirect-url)
                #:status 302))
+
+;;; ====== Taking a page away, with everything on it ======
+;;;
+;;; The schema has no ON DELETE CASCADE, so a page and the rows under it leave
+;;; in one transaction with the children first: an interrupted delete would
+;;; otherwise leave rows hanging off a page that is no longer there.  Every
+;;; child table names the page with the same `<kind>_identifier' column, which
+;;; is what lets one list per kind of page do the work.
+;;;
+;;; A table in the list may hold rows for another page too -- `song_artists'
+;;; names both a song and an artist, `artist_genres' both an artist and a
+;;; genre -- but only the rows naming the page being deleted match, so a song's
+;;; artist is not taken with the artist.  There is no other page kind in the
+;;; tree, and a name not in the lists below deletes nothing rather than
+;;; guessing a table.
+(define entity-child-tables
+  '((song . (song_comments song_artworks song_contents song_artists
+              song_genres song_opinions song_external_sources))
+    (artist . (artist_comments artist_artworks artist_external_sources
+                artist_genres artist_opinions song_artists))
+    (genre . (genre_comments genre_artworks genre_external_sources
+               genre_opinions song_genres artist_genres))))
+
+(define entity-table-names
+  '((song . songs) (artist . artists) (genre . genres)))
+
+(define* (delete-entity-with-children #:key rc entity entity-identifier)
+  "Delete the ENTITY page named ENTITY-IDENTIFIER and every row under it.
+
+ENTITY is wikimusic's own name for the kind of page -- `song', `artist',
+`genre' -- and never a request value, so it decides the tables.  A caller
+checks who owns the page before calling this; the delete itself is one
+transaction, children first."
+  (call-with-transaction
+   rc
+   (lambda ()
+     (for-each (lambda (table)
+                 (sql-execute! rc
+                               (sql-delete table
+                                           #:where `((,(string->symbol
+                                                        (format #f "~a-identifier"
+                                                                entity))
+                                                      unquote
+                                                      entity-identifier)))
+                               #:name (format #f "delete-~a-of-~a" table
+                                              entity)))
+               (assq-ref entity-child-tables entity))
+     (sql-execute! rc
+                   (sql-delete (assq-ref entity-table-names entity)
+                               #:where `((identifier unquote entity-identifier)))
+                   #:name (format #f "delete-~a" entity)))))

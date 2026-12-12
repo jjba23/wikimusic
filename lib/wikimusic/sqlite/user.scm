@@ -16,7 +16,7 @@
 (define (make-sqlite-user-repository rc)
   (define columns
     '(identifier username email password salt permissions state created_at
-                 verified_at))
+                 verified_at sessions_valid_from))
 
   (define conn
     (DB-open rc))

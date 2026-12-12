@@ -570,6 +570,8 @@ One migration rewrites what a row held before wikimusic kept text as typed: thos
 
 An account has a state in the =users= table, and it is what a sign-in reads: =pending= for a visitor who has not confirmed the address yet, =active= for an account that may sign in, =suspended= for one a moderator has put on hold, and =closed= for one that asked to go.  Only an =active= account gets a session.  The table also records =created_at= (when the row was made) and =verified_at= (when a visitor confirmed the address); both are seconds since the epoch, like every other =created_at= in the schema, and =created_at= is empty on rows that existed before the column did because nobody knows that date.  The migration that added them =2026-12-11_16:00:00_users_state_created_and_verified_email.sql= marks every account that already existed =active= and confirmed, so no deployment loses a way in.
 
+A session is a sealed token in an HttpOnly cookie and it is good for seven days (=session-token-validity-seconds= in =(wikimusic auth)=).  The server keeps nothing per session, so what ends one is read from the token and the account's own row on each protected request, once, by the account's primary key: a token that has aged out, an account that has been deleted, suspended or closed, and a token issued before the account's =sessions_valid_from= cutoff, which a password reset or a change of permissions writes.  A cookie refused for the account's state gets the 403 page and is taken away; one that has aged out, or was issued before the cutoff, gets the sign-in page with a notice and is taken away too.  The API answers 401 to each.  A session is therefore never worth more than the account behind it, and a password reset ends every session that was open when it was asked for.
+
 An address is one address whatever case and whatever spaces came along with it: the table has a unique index on the address trimmed and folded, so two accounts cannot share a mailbox, and ~get-user-by-email~ trims the typed address and folds its case before it compares.  Every writer stores the same form -- ~normalize-email~ in ~(wikimusic domain user)~ is what registration, the administrator's form and the REST API call -- because a lookup can only find what a write stored that way.  ~maak migrate~ lists the addresses more than one account already uses and refuses to run while there are any; which of two accounts to keep is a person's decision.  Usernames may repeat: an account is named by its address, and nothing looks one up by name.
 
 =verified_at= is a visitor's confirmation of their own address.  An account an administrator makes from =/users/new=, one the REST API makes, and the first account made from the shell are active at once and carry no =verified_at=, because an administrator made them rather than a visitor confirming one; sign-in reads the state, not the date.
@@ -890,8 +892,65 @@ The page that holds only a version form, =/songs/uuid/:uuid/contents/new=,
 refuses the reader itself with the 403 page, because there is no other section
 to leave out.
 
+Taking a page away follows the same rule with the delete grant the route names:
+=a POST to /songs/uuid/:uuid/delete=, =/artists/uuid/:uuid/delete= or
+=/genres/uuid/:uuid/delete= needs =wikimusic:song-delete=,
+=wikimusic:artist-delete= or =wikimusic:genre-delete= and the page's
+=created_by=, or the super grant.  A page is never taken away by a link: the
+edit page draws a confirmation form that posts one of those routes, and only
+for a session the route would accept.  The page's own rows -- comments,
+artworks, song versions, opinions, external sources and the links that name it
+-- go with it, and the links other pages keep to it are removed too, all in one
+transaction, while the pages at the other end of those links stay.  The answer
+is a redirect to the list with a notice, a 403 for another contributor's page,
+and a 404 for one that is not there.
+
 Reading is not restricted: anyone may read any public row.  Only *writing* to a
 row you did not create needs the super grant.
+
+------
+
+* The routes that are limited
+:PROPERTIES:
+:CUSTOM_ID: the-routes-that-are-limited
+:END:
+
+No route that checks a password or asks the mail service to send anything is
+unlimited.  =(wikimusic limits)= is a small fixed-window limiter: a hash table
+of =(action . key)= to =(count . window-start)= behind a mutex, in this process
+only.  A restart clears the counters, and a table that would grow past
+=limits-max-entries= is swept, and emptied when sweeping is not enough, so the
+table cannot grow for ever.
+
+The windows are constants in =(wikimusic limits)= and are listed here so an
+operator can find them without reading the code:
+
+| route                                    | window | limit | key                        |
+|------------------------------------------+--------+-------+----------------------------|
+| =POST /login= (failed tries)              | 15 min | 10    | address and account        |
+| =POST /register=                          | 1 hour | 5     | address                    |
+| =POST /password/reset=                    | 1 hour | 3     | address and target address |
+| =POST /register/verify/resend=            | 1 hour | 3     | address                    |
+| =POST /articles/uuid/:uuid/comments/new=  | 10 min | 5     | address                    |
+
+A limited route answers 429 with the error page and a =Retry-After= header
+saying how many seconds the window has left, before it reads a password or asks
+the mail service anything.  The per-address sign-in limit says "too many tries;
+wait a few minutes".  The per-account sign-in limit is answered with the same
+words a wrong password gets, so the form never says that an address has an
+account.  Registration counts the submissions that would make an account: a
+duplicate address, a filled trap and a form that is rejected cost nothing, so a
+person correcting the form is not locked out for trying.
+
+The key is the client address, read honestly.  It is the socket peer the server
+saw, unless that peer is one of the deployment's trusted proxies, in which case
+the leftmost =X-Forwarded-For= entry is the client the proxy reported.  A
+deployment reached directly trusts no header and names no proxy; one behind a
+reverse proxy names it in its own =(wikimusic env)=:
+
+#+begin_src scheme
+(define-public trusted-proxies "127.0.0.1")
+#+end_src
 
 ------
 
