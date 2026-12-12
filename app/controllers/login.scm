@@ -288,7 +288,7 @@
                                                  'username))
                                  (permissions unquote
                                               permissions)))
-                        (t (session-token #:owner owner)))
+                        (t (mint-session-token #:owner owner)))
                    (remember-cookie! rc session-cookie-name t
                                      #:expires
                                      session-token-validity-seconds)

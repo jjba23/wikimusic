@@ -18,6 +18,22 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.32.1 (2026-12-12)
+:PROPERTIES:
+:CUSTOM_ID: v1-32-1
+:END:
+
+** Fixed
+
+- The REST API loads again.  1.32.0 gave =(wikimusic auth)= a =session-token=,
+  and =(wikimusic-api models)= already exported one -- the accessor of the
+  session schema's token field -- while =(wikimusic api)= imports both modules
+  side by side.  A shared name is resolved by import order, so the generated
+  accessor won on some builds and =(session-token #:owner ...)= failed to
+  compile there, leaving an instance without its API while the same tree
+  compiled on others.  The function is =mint-session-token= now, and a spec
+  compares the two export lists so a name they share cannot come back.
+
 * v1.32.0 (2026-12-12)
 :PROPERTIES:
 :CUSTOM_ID: v1-32-0

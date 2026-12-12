@@ -52,7 +52,7 @@
                                              permissions-from-column
                                              permissions->column
                                              may-grant-permissions?
-                                             session-token
+                                             mint-session-token
                                              session-token-validity-seconds
                                              session-cookie-name))
   #:use-module ((wikimusic controller)
@@ -1761,7 +1761,7 @@ action, including the delete that takes it away."
                       (email unquote (column row 'email))
                       (name unquote (column row 'username))
                       (permissions unquote permissions)))
-             (token (session-token #:owner owner)))
+             (token (mint-session-token #:owner owner)))
         (set-session-cookie! rc token)
         (ok (session->jso
              (make-session

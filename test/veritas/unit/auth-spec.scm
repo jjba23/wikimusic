@@ -24,6 +24,10 @@
   #:use-module (bewaking bewaking)
   #:use-module (wikimusic auth)
   #:use-module (wikimusic env)
+  ;; Imported with a prefix, because this module is the other half of the pair
+  ;; the names suite below compares: `(wikimusic api)' imports both without one,
+  ;; so a name they share is a name that resolves by import order.
+  #:use-module ((wikimusic-api models) #:prefix api:)
   #:export (spec))
 
 (define password
@@ -36,7 +40,7 @@ PERMISSIONS carries."
 
 (define (owner-details permissions)
   "Return the details of a signed-in owner holding PERMISSIONS, in the shape
-`session-token' reads."
+`mint-session-token' reads."
   (list (cons 'id "8b3f6a1e-1c2d-4e5f-8a9b-0c1d2e3f4a5b")
         (cons 'email "joe@example.org")
         (cons 'name "joe")
@@ -419,7 +423,7 @@ is already behind it."
 ;;; ====== The token the site mints ======
 ;;;
 ;;; Two routes mint a session -- the sign-in form and the REST API's login --
-;;; and both ask `session-token' for it, so this is the one place that decides
+;;; and both ask `mint-session-token' for it, so this is the one place that decides
 ;;; what a wikimusic session is: a bewaking BWK5 envelope (`seal-format-version'
 ;;; above is the library's own name for it) whose header says when the session
 ;;; ends.  The payload carries the same deadline, but a payload is inside the
@@ -430,7 +434,7 @@ is already behind it."
 (define minting-suite
   (suite "The token the site mints"
     (test "a session is a BWK5 envelope"
-      (let ((metadata (envelope-metadata #:sealed (session-token
+      (let ((metadata (envelope-metadata #:sealed (mint-session-token
                                                    #:owner
                                                    (owner-details
                                                     default-contributor-permissions)))))
@@ -439,11 +443,11 @@ is already behind it."
           #:got (assoc-ref metadata
                            'version))
         (assert-true (string-prefix? (string-append seal-format-version ".")
-                                     (session-token #:owner
+                                     (mint-session-token #:owner
                                                     (owner-details '())))
           #:name "and the token text opens with it")))
     (test "the seal carries the session's own deadline"
-      (let* ((token (session-token #:owner (owner-details '())))
+      (let* ((token (mint-session-token #:owner (owner-details '())))
              (metadata (envelope-metadata #:sealed token))
              (payload (decrypt-token #:token token
                                      #:encryption-key encryption-key
@@ -460,13 +464,46 @@ is already behind it."
       ;; two expiries apart -- what it proves is that the seal has one at all
       ;; and that the reader refuses it, which is the whole point of sealing
       ;; the deadline rather than only writing it inside.
-      (let ((token (session-token #:owner (owner-details '()) #:validity -10)))
+      (let ((token (mint-session-token #:owner (owner-details '()) #:validity -10)))
         (assert-true (envelope-expired? #:sealed token)
           #:name "the seal itself says the session is over")
         (assert-false (authorized-payload #:token token)
           #:name "and no session is read out of it")))))
 
+;;; ====== The names this module offers beside the generated models ======
+;;;
+;;; `(wikimusic api)' imports this module and `(wikimusic-api models)' with no
+;;; prefix, so a name both of them export is a name whose meaning depends on
+;;; which import Guile resolved it from -- and that answer is not the same in
+;;; every build.  That is not hypothetical: this module once exported a
+;;; `session-token' of its own, the generated accessor won in a deployment, and
+;;; the call `(session-token #:owner ...)' failed to compile there while the
+;;; same tree compiled here.  So the two export lists are compared, and they may
+;;; not meet.
+
+(define (exported-names module-name)
+  "Return the names MODULE-NAME exports, as a list of symbols."
+  (let ((interface (module-public-interface
+                    (resolve-module module-name #:ensure #f))))
+    (let loop ((names '()))
+      (if interface
+        (begin (module-for-each (lambda (name variable)
+                                  (set! names (cons name names)))
+                                interface) (reverse names))
+        '()))))
+
+(define names-suite
+  (suite "The names this module offers"
+    (test "no name is one the generated models also export"
+      (let ((models (exported-names '(wikimusic-api models))))
+        (assert-empty #:name
+          "a shared name would resolve by import order, and the two are imported side by side"
+          #:got (filter (lambda (name)
+                          (memq name models))
+                        (exported-names '(wikimusic auth))))))))
+
 (define (spec)
   (veritas-run password-suite verification-suite permissions-suite
-    grants-suite session-suite minting-suite))
+    grants-suite session-suite minting-suite names-suite))
+
 

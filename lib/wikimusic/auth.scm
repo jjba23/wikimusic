@@ -67,7 +67,7 @@
                                 notice-query
                                 remember-cookie! forget-cookie!
                                 password-reset-validity-seconds
-                                session-token
+                                mint-session-token
                                 authorized-payload
                                 active-session
                                 back-to-login
@@ -102,13 +102,20 @@
 (define password-reset-validity-seconds
   3600)
 
-(define* (session-token #:key owner (validity session-token-validity-seconds))
+(define* (mint-session-token #:key owner
+                             (validity session-token-validity-seconds))
   "Return the sealed session token for OWNER, good for VALIDITY seconds.
 
 OWNER is the account's details in the shape bewaking reads them -- `id',
 `email', `name' and `permissions' -- and this is the one place a session is
 minted, so the sign-in form and the REST API cannot drift into sealing two
 kinds of session.
+
+The name is `mint-session-token' rather than `session-token' because
+`(wikimusic-api models)' exports a `session-token' of its own -- the accessor
+of the `session' schema's token field -- and `(wikimusic api)' imports the two
+modules side by side: a name they shared would be resolved by import order,
+which is the kind of bug that compiles here and fails in a deployment.
 
 The token is a BWK5 envelope, and its header carries the deadline as well as
 its payload: the payload's expiry is for this site to read, and the envelope's
