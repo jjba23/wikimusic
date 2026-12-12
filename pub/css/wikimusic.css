@@ -2563,6 +2563,84 @@ not run the width of a desk. */
   }
 }
 
+/* --- An account an administrator manages: who it is, what it may do, and the
+   two things that can be done to it.
+
+   The card is painted from the sheet's own tokens and not from the bundle's
+   utilities.  `bg-stone-300' is a pale grey in this bundle and the
+   `dark:bg-stone-900' that was meant to stand in for it in the dark theme is
+   paler still, so a card drawn that way was a sheet of light paper in a dark
+   page with the dark theme's own light ink on it.  `font-family' is named here
+   because the identifier is read character by character and the bundle's
+   `font-mono' is the type that makes that possible. */
+
+.wm-account {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1rem 1.15rem 1.15rem;
+  border: 1px solid var(--wm-line);
+  border-radius: 1rem;
+  background-color: var(--wm-surface);
+}
+
+.wm-account-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15rem 1rem;
+}
+
+.wm-account-name {
+  margin: 0;
+  font-family: var(--wm-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.wm-account-mail {
+  margin: 0;
+  color: var(--wm-muted);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.wm-account-mail a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid var(--wm-line);
+}
+
+.wm-account-mail a:hover,
+.wm-account-mail a:focus-visible {
+  color: var(--wm-brand);
+  border-bottom-color: currentColor;
+}
+
+.wm-account-id {
+  font-family: 'JuliaMono', ui-monospace, 'SFMono-Regular', monospace;
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.wm-account-none {
+  color: var(--wm-muted);
+}
+
+.wm-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.wm-account-actions form {
+  margin: 0;
+}
+
 /* --- A list: a title, the controls that shape it, and the shelf under them */
 
 .wm-list {

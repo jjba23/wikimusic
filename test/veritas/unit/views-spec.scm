@@ -34,8 +34,10 @@
   #:use-module (support deployment)
   #:use-module ((artanis utils)
                 #:select (sxml->xml-string))
+  #:use-module (wikimusic auth)
   #:use-module (wikimusic config)
   #:use-module (wikimusic html)
+  #:use-module (app views me)
   #:use-module (app views song-content-view)
   #:use-module (app views song-view)
   #:use-module (app views song-edit)
@@ -1006,6 +1008,86 @@ and `entity-placeholder' fill their own, and the suite renders them instead."
         (assert-true (and (string-contains html "aria-label=\"sort order\"") #t)
           #:name "the sort menu says what it sorts")))))
 
+;;; ====== The accounts an administrator manages ======
+;;;
+;;; The user management page is a list of accounts, and each one says who it is,
+;;; what it may do and the two things that can be done to it.  What it may not do
+;;; is show the permissions column as the text it is stored as: the page printed
+;;; the database's own datum -- `()' for an account holding nothing, a quoted
+;;; list for one holding something -- which is the one thing on the site that was
+;;; written for the person who wrote the column rather than the person reading
+;;; the page.
+;;;
+;;; The two actions are pinned too, because they are what the page is for: a
+;;; delete posts the identifier of the account whose card holds the button, and
+;;; an edit leads to that account's own page.
+
+(define (managed-accounts-html)
+  "Return the user management page as HTML, holding two accounts.
+
+The rows are the ones the controller hands the view: string-keyed, which is what
+`string-keyed' makes of a repository row."
+  (render (users-page G_
+                      #:users (list `(("identifier" . "11111111-1111-1111-1111-111111111111")
+                                      ("username" . "Demo user")
+                                      ("email" . "demo@example.org")
+                                      ("permissions" . ,(permissions->column
+                                                       '(wikimusic:song-create))))
+                                    `(("identifier" . "22222222-2222-2222-2222-222222222222")
+                                      ("username" . "Joe")
+                                      ("email" . "joe@example.org")
+                                      ("permissions" . "()"))))))
+
+(define accounts-suite
+  (suite "The accounts an administrator manages"
+    (test "an account's permissions are named, not read off the column"
+      (let* ((html (managed-accounts-html))
+             ;; The cards, not the whole page: the shell writes a script with
+             ;; `()' in it, and what this asks about is what a card says.
+             (cards (substring html (string-contains html "wm-account"))))
+        (assert-true (and (string-contains html "wikimusic:song-create") #t)
+          #:name "the permission the account holds")
+        (assert-false (string-contains cards "(wikimusic:song-create)")
+          #:name "and not the list it was stored in")
+        (assert-false (string-contains cards "()")
+          #:name "nor an empty list where an account holds nothing")
+        (assert-true (and (string-contains cards "wm-account-none") #t)
+          #:name "a dash, where an account holds none at all")))
+
+    (test "every account is a card of the list"
+      (let* ((html (managed-accounts-html))
+             (cards (filter (lambda (attribute)
+                              (member "wm-account"
+                                      (string-tokenize attribute)))
+                            (class-attributes html))))
+        (assert-equal #:name "one card per account"
+          #:expect 2
+          #:got (length cards))
+        (assert-true (and (class-with html "wm-list-title") #t)
+          #:name "under the page's own heading")))
+
+    (test "the page offers the way to make an account, and the way back to me"
+      (let ((html (managed-accounts-html)))
+        (assert-true (and (string-contains html "href=\"/users/new\"") #t)
+          #:name "the way to make one")
+        (assert-true (and (string-contains html "href=\"/me\"") #t)
+          #:name "and the way back")))
+
+    (test "each card carries the two things that can be done to its account"
+      (let ((html (managed-accounts-html)))
+        (assert-true (and (string-contains
+                           html
+                           "href=\"/users/edit/11111111-1111-1111-1111-111111111111\"")
+                       #t)
+          #:name "the way to its edit page")
+        (assert-true (and (string-contains
+                           html
+                           "value=\"22222222-2222-2222-2222-222222222222\"")
+                       #t)
+          #:name "and a delete that names the account it deletes")
+        (assert-true (and (string-contains html "return confirm(") #t)
+          #:name "which asks first")))))
+
 (define (spec)
   (veritas-run locale-suite
     ascii-suite
@@ -1019,4 +1101,5 @@ and `entity-placeholder' fill their own, and the suite renders them instead."
     glyph-suite
     chord-suite
     menu-suite
-    editing-suite))
+    editing-suite
+    accounts-suite))

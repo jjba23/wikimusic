@@ -105,78 +105,82 @@
                                          ,(icon-button #:icon 'sign-in
                                                        #:content (G_ "login")))))))))
 
-(define row-class
-  (mk-class '(flex flex-row gap-4)))
+;;; ====== The list of accounts ======
+;;;
+;;; An administrator's page of accounts: one card each, saying who the account
+;;; is, what it may do, and the two things that can be done to it.  The
+;;; permissions are read out of the column with the project's own reader and
+;;; drawn one chip each -- the page used to print the column itself, which put a
+;;; Scheme datum in front of the person who came to change an account.
+
+(define (permission-chip p)
+  "Return P, a permission, as the chip that names it."
+  `(li (@ (class "wm-chip"))
+       ,(format #f "~a" p)))
 
 (define* (render-user G_ u)
-  `((div (@ (class ,(mk-class '(flex flex-col gap-4))))
-         (div (@ (class ,(mk-class '(flex flex-col gap-2))))
-              ,(em (G_ "username"))
-              ,(p (assoc-ref u "username")
-                  #:size '(text-sm)))
-
-         (div (@ (class ,(mk-class '(flex flex-col gap-2))))
-              ,(em (G_ "email"))
-              ,(p (assoc-ref u "email")
-                  #:size '(text-sm)))
-         (div (@ (class ,(mk-class '(flex flex-col gap-2))))
-              ,(em (G_ "id"))
-              ,(mono (assoc-ref u "identifier")
-                     #:size '(text-xs)))
-
-         (div (@ (class ,(mk-class '(flex flex-col gap-2))))
-              ,(em (G_ "permissions"))
-              ,(mono (assoc-ref u "permissions")
-                     #:size '(text-xs)))
-         (div (@ (class ,(mk-class '(flex flex-row gap-3))))
-              (div (@ (class ,(mk-class '(flex flex-row gap-3 flex-wrap))))
-                   (form (@ (method POST)
-                            (action "/users/delete"))
-                         (input (@ (name identifier)
-                                   (value ,(assoc-ref u "identifier"))
-                                   (hidden "")))
-                         ,(button (G_ "delete")
-                                  #:on-click (format #f
-                                                     "return confirm('~a: ~a')"
-                                                     (assoc-ref u "email")
-                                                     (G_
-                                                      "are you sure you want to delete this user?"))
-                                  #:type 'submit
-                                  #:background '(bg-redwood-700)
-                                  #:color '(text-stone-100)
-                                  #:hover-background '(hover:bg-redwood-900
-                                                       dark:hover:bg-redwood-500)))
-                   (a (@ (href ,(format #f "/users/edit/~a"
-                                        (assoc-ref u "identifier"))))
-                      ,(icon-button #:icon 'pencil
-                                    #:content (G_ "edit"))))))
-    ,(hr)))
+  "Return U, an account row, as the card the list of accounts is made of."
+  (let ((identifier (assoc-ref u "identifier"))
+        (permissions (permissions-from-column (assoc-ref u "permissions"))))
+    `((article (@ (class "wm-account"))
+               (div (@ (class "wm-account-head"))
+                    (h3 (@ (class "wm-account-name"))
+                        ,(assoc-ref u "username"))
+                    (p (@ (class "wm-account-mail"))
+                       (a (@ (href ,(format #f "mailto:~a"
+                                            (assoc-ref u "email"))))
+                          ,(assoc-ref u "email"))))
+               (dl (@ (class "wm-facts"))
+                   (div (@ (class "wm-fact"))
+                        (dt ,(G_ "id"))
+                        (dd (@ (class "wm-account-id")) ,identifier))
+                   (div (@ (class "wm-fact"))
+                        (dt ,(G_ "permissions"))
+                        (dd (ul (@ (class "wm-chips"))
+                                ,@(if (null? permissions)
+                                    '((li (@ (class "wm-account-none"))
+                                          "—"))
+                                    (map permission-chip permissions))))))
+               (div (@ (class "wm-account-actions"))
+                    (a (@ (href ,(format #f "/users/edit/~a" identifier))
+                          (class "wm-button-quiet"))
+                       ,(G_ "edit"))
+                    (form (@ (method POST)
+                             (action "/users/delete"))
+                          (input (@ (name identifier)
+                                    (value ,identifier)
+                                    (hidden "")))
+                          ,(button (G_ "delete")
+                                   #:on-click (format #f
+                                                      "return confirm('~a: ~a')"
+                                                      (assoc-ref u "email")
+                                                      (G_
+                                                       "are you sure you want to delete this user?"))
+                                   #:type 'submit
+                                   #:background '(bg-redwood-700)
+                                   #:color '(text-stone-100)
+                                   #:hover-background '(hover:bg-redwood-900
+                                                        dark:hover:bg-redwood-500))))))))
 
 (define* (users-page G_
                      #:key users)
   (html-template G_
-                 #:title "Your account · WikiMusic"
+                 #:title (format #f "~a · WikiMusic" (G_ "User management"))
                  #:robots "noindex, nofollow"
                  #:is-logged-in #t
-                 #:body `((div (@ (class ,(mk-class '())))
-                               (a (@ (href "/me"))
-                                  ,(icon-button #:icon 'user-circle
-                                                #:content (G_ "back to me")))
-                               ,(h2 (G_ "User management"))
-                               (div (@ (class ,(mk-class '(my-6))))
-                                    (a (@ (href "/users/new"))
-                                       ,(icon-button #:icon 'user-plus
-                                                     #:content (G_ "new user"))))
-                               (div (@ (class ,(mk-class '(flex flex-col
-                                                                gap-4
-                                                                my-8
-                                                                py-8
-                                                                px-4
-                                                                rounded-xl
-                                                                bg-stone-300
-                                                                dark:bg-stone-900))))
-                                    ,(map (lambda (u)
-                                            (render-user G_ u)) users))))))
+                 #:body `((div (@ (class "wm-list"))
+                               (div (@ (class "wm-list-head"))
+                                    ,(wm-page-heading "wm-list-title"
+                                                      (G_ "User management"))
+                                    (div (@ (class "wm-list-tools"))
+                                         (a (@ (href "/me")
+                                               (class "wm-button-quiet"))
+                                            ,(G_ "back to me"))))
+                               ,@(map (lambda (u) (render-user G_ u)) users)
+                               (div (@ (class "wm-list-actions"))
+                                    (a (@ (href "/users/new")
+                                          (class "wm-button"))
+                                       ,(G_ "new user")))))))
 
 (define (make-permission-checkbox p)
   `((div ,(input #:type 'checkbox
@@ -191,14 +195,7 @@
                     ,(icon-button #:icon 'user-switch
                                   #:content (G_ "back to user management")))
                  (div ,(h2 (G_ "New User")))
-                 (div (@ (class ,(mk-class '(flex flex-col
-                                                  gap-4
-                                                  my-8
-                                                  py-8
-                                                  px-4
-                                                  rounded-xl
-                                                  bg-stone-300
-                                                  dark:bg-stone-900))))
+                 (div (@ (class "wm-account"))
                       (form (@ (method POST)
                                (action "/users/new"))
                             (div ,(input #:label (G_ "username")
@@ -261,14 +258,7 @@
                                   ,(icon-button #:icon 'user-switch
                                                 #:content (G_ "back to user management")))
                                (div ,(h2 (G_ "Edit User")))
-                               (div (@ (class ,(mk-class '(flex flex-col
-                                                                gap-4
-                                                                my-8
-                                                                py-8
-                                                                px-4
-                                                                rounded-xl
-                                                                bg-stone-300
-                                                                dark:bg-stone-900))))
+                               (div (@ (class "wm-account"))
                                     (form (@ (method POST)
                                              (action ,(format #f
                                                               "/users/edit/~a"
