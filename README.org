@@ -954,6 +954,65 @@ reverse proxy names it in its own =(wikimusic env)=:
 
 ------
 
+* Your own account
+:PROPERTIES:
+:CUSTOM_ID: your-own-account
+:END:
+
+Every account manages itself at =/me/settings=, without a maintainer:
+
+- *change the password*: the current one, the new one twice.  The new password
+  is held to the same strength rule as a sign-up, the change writes
+  =sessions_valid_from=, and every session ends -- including the one the change
+  was made in -- so the reader signs in again with the new one.
+- *change the address*: the new address is written only when a link mailed to it
+  is opened, and the old address stays the account's until then.  Opening the
+  link ends every session the same way a password change does.
+- *close the account*: the current password and a confirmation, then =state =
+  'closed'=.  Every row the account made stays with its author, the account can
+  no longer sign in or act, and every session ends.  It is not undone from the
+  site.
+- *take the rows away*: =GET /me/export.json= is one JSON file with the songs,
+  artists, genres, versions, comments, opinions, artworks and articles this
+  account made, and the account's own details without the password or the salt.
+  It is served as a download and asks for no grant.
+
+The privacy note at =/privacy= says what is stored, why and how to leave; it is
+linked from the footer, the sign-up page and the settings page.
+
+------
+
+* Moderating a public site
+:PROPERTIES:
+:CUSTOM_ID: moderating-a-public-site
+:END:
+
+A site that takes comments will have a bad day, so there is a grant for it:
+=wikimusic:moderate=.  The super grant (=wikimusic:modify-permissions=) holds it
+too, so an instance's maintainers do not need a second grant to stop abuse.
+The rule for giving it is the rule for every other grant: a session may give
+what it holds, and the super grant may give anything.
+
+- =/moderate/comments= lists the newest comments from songs, artists, genres and
+  articles, with their author, the page they are on and when they were written.
+  Hiding a comment sets =visibility_status = 1= and =approved_by= to the
+  moderator; every read path that shows a comment filters on =0=, so a hidden
+  comment is gone from the page and still in this list, where it can be
+  restored.  =0= is visible and =1= is hidden; that is the whole of the scale.
+- =/moderate/accounts= lists the accounts with their state and the day they were
+  made.  Suspending one writes =state = 'suspended'= and a reason, and moves
+  =sessions_valid_from= to now, which ends every session it had.  The reason is
+  shown the next time the account tries to sign in.  Restoring it writes
+  =active= and clears the reason.
+- Every comment carries a *report* control, open to readers signed in or not.
+  One report per reader and comment is kept in =comment_reports=; the reporter
+  is the account's identifier with a session and =anonymous:<address>= without
+  one.  The moderation list shows the reasons a comment was reported for.
+- Every moderation action writes a line with =(wikimusic log)= naming the
+  moderator, the action and the row, so an operator can see who did what.
+
+------
+
 * Writing descriptions in Org mode
 :PROPERTIES:
 :CUSTOM_ID: writing-descriptions-in-org-mode

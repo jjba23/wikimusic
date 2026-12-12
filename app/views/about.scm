@@ -36,7 +36,7 @@
   #:use-module (ice-9 i18n)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 string-fun)
-  #:export (about-page))
+  #:export (about-page privacy-page))
 
 ;; What the page is called wherever it is named: in the browser's tab, in a
 ;; search result, and in the JSON-LD below.  It says who the community is as
@@ -196,3 +196,46 @@ index and no reason to hide it."
                                                                        '()))))
                  #:body `((div (@ (class ,(mk-class about-page-classes)))
                                ,(about-panel G_)))))
+
+;;; ====== What is kept, and how to leave ======
+;;;
+;;; The note the registration form and the settings page point at.  It is a
+;;; page rather than a paragraph because it is the one place a reader can check
+;;; what the site holds about them, and because "how do I leave" deserves an
+;;; answer that does not depend on reading a form's help text.
+
+(define* (privacy-page G_
+                       #:key is-logged-in)
+  (html-template G_
+                 #:title "Privacy · WikiMusic"
+                 #:robots "index, follow"
+                 #:is-logged-in is-logged-in
+                 #:body `((div (@ (class ,(mk-class '(w-full max-w-prose
+                                                           px-2 py-6
+                                                           flex flex-col
+                                                           gap-4))))
+                               ,(wm-page-heading
+                                 "text-onyx-300 dark:text-stone-300 font-light font-sans hg-leading-display text-3xl"
+                                 (G_ "privacy"))
+                               (p ,(G_
+                                     "wikimusic is run by the community that writes it.  This page says what the site keeps about a reader, why it keeps it, and how to take it away."))
+                               (h2 ,(G_ "an account"))
+                               (p ,(G_
+                                     "an account stores the name you chose, the address you confirmed, a password hash (never the password itself), the permissions the account holds, its state, and the dates it was made and confirmed.  A session is a sealed cookie that names the account and when it expires; the server keeps no list of sessions."))
+                               (h2 ,(G_ "what you write"))
+                               (p ,(G_
+                                     "the songs, artists, genres, versions, comments, opinions, artworks and articles this account makes are kept with the account's identifier as their author, so a page can say who wrote it.  Closing an account keeps those rows and their author; it does not delete or orphan them."))
+                               (h2 ,(G_ "cookies"))
+                               (p ,(G_
+                                     "one HttpOnly session cookie keeps you signed in for seven days, and a few small preferences (the language and how a list is laid out) are kept the same way.  There is no advertising, no third-party analytics and no script that follows a reader to another site."))
+                               (h2 ,(G_ "mail"))
+                               (p ,(G_
+                                     "an address is used only to confirm it, to reset a password, or to confirm a new address.  It is not sold or shared, and the site does not mail a reader about anything else."))
+                               (h2 ,(G_ "take it away"))
+                               (p ,(G_
+                                     "from account settings you can download every row this account made as one JSON file, change the address, or close the account.  Closing keeps the contributions and ends every session; it cannot be undone from the site."))
+                               (p ,(a (G_ "go to your account settings")
+                                      #:href "/me/settings"
+                                      #:size '(text-md)
+                                      #:color link-ink
+                                      #:hover link-hover-ink))))))

@@ -27,7 +27,9 @@
   #:use-module (wikimusic env)
   #:export (registration-validity-seconds
             registration-token
-            registration-user-id))
+            registration-user-id
+            email-change-token
+            email-change-payload))
 
 ;; One day is what the issue asks for and what a reader needs: a mail can wait
 ;; in a spam folder overnight and still be good when it is found.
@@ -67,3 +69,43 @@ for a new one rather than the error page."
     (and (pair? payload)
          (equal? 'verify-email (assoc-ref payload 'action))
          (assoc-ref payload 'user))))
+
+;;; ====== The link that moves an account to a new address ======
+;;;
+;;; A signed-in reader asks to change the address on their account; the new one
+;;; is written only when a link sent to it is opened.  The link is the same kind
+;;; of sealed object as the confirmation link, with its own `action' and the new
+;;; address inside it, so nothing has to be stored between the request and the
+;;; click, and an old link cannot be edited into somebody else's address.
+
+(define* (email-change-token user-id email
+                             #:key (validity-seconds
+                                    registration-validity-seconds))
+  "Return the sealed link payload that moves USER-ID to EMAIL."
+  (encrypt-object #:payload `((user unquote user-id)
+                             (email unquote email)
+                             (action . change-email))
+                  #:encryption-key encryption-key
+                  #:signing-key signing-key
+                  #:ttl-seconds validity-seconds))
+
+(define (email-change-payload token)
+  "Return the (USER-ID . EMAIL) TOKEN carries, or #f.
+
+The answer is #f for every way the link can be unusable, exactly as
+`registration-user-id' answers for a confirmation link."
+  (let ((payload (and (string? token)
+                      (not (string-null? token))
+                      (catch #t
+                             (lambda ()
+                               (decrypt-object #:object token
+                                               #:encryption-key encryption-key
+                                               #:signing-key signing-key))
+                             (lambda (key . args)
+                               #f)))))
+    (and (pair? payload)
+         (equal? 'change-email (assoc-ref payload 'action))
+         (assoc-ref payload 'user)
+         (assoc-ref payload 'email)
+         (cons (assoc-ref payload 'user)
+               (assoc-ref payload 'email)))))

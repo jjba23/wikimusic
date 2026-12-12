@@ -26,3 +26,13 @@
                              (about-page (:i18n rc)
                                          #:is-logged-in (:cookies-value rc
                                                                         "x-bewaking-wikimusic"))))))
+
+(get "/privacy"
+     #:mime 'xml
+     #:i18n '(cookie "lang")
+     #:cookies #t
+     (lambda (rc)
+       (response-emit (:mime rc
+                             (privacy-page (:i18n rc)
+                                           #:is-logged-in (:cookies-value rc
+                                                                          "x-bewaking-wikimusic"))))))

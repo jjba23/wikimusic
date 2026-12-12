@@ -16,7 +16,7 @@
   ;; The permissions column is read as data, never evaluated.
   #:use-module (wikimusic auth)
   #:export (me-page users-page reset-password-page new-user-page
-                    edit-user-page))
+                    edit-user-page settings-page))
 
 ;;; ====== A permission, drawn ======
 ;;;
@@ -437,3 +437,131 @@ permission, which the order they are written in does not change."
                                                          #:autocomplete
                                                          "new-password"))
                                             (div ,(submit-button (G_ "reset"))))))))))
+
+;;; ====== The settings a reader changes for themselves ======
+;;;
+;;; One page for the three things an account owns -- its password, its address
+;;; and whether it goes on -- and the export that takes its rows away.  The page
+;;; says what each change does before it is asked for, because a password change
+;;; ends the session the reader is using and a closed account keeps its
+;;; contributions: neither is a surprise a person should discover afterwards.
+;;; REJECTED is the reason the last submission came back, and #f on a first
+;;; visit.
+
+(define* (settings-page G_
+                        #:key user rejected is-logged-in)
+  (let* ((email (assoc-ref user "email"))
+         (state (or (assoc-ref user "state") "active"))
+         (rejection (cond
+                      [(equal? rejected "password-wrong")
+                       (G_ "that is not your current password")]
+                      [(equal? rejected "password-mismatch")
+                       (G_ "the two new passwords are not the same")]
+                      [(equal? rejected "password-weak")
+                       (G_ "that password is too easy to guess; it was not changed")]
+                      [(equal? rejected "email-invalid")
+                       (G_ "that does not look like an email address")]
+                      [(equal? rejected "email-same")
+                       (G_ "that is the address this account already uses")]
+                      [(equal? rejected "email-taken")
+                       (G_ "another account already uses that address")]
+                      [(equal? rejected "email-not-sent")
+                       (G_ "the confirmation mail could not be queued; try again in a moment")]
+                      [(equal? rejected "close-wrong")
+                       (G_ "that is not your current password")]
+                      [(equal? rejected "close-confirm")
+                       (G_ "tick the box that says you understand")]
+                      [else #f])))
+    (html-template G_
+                   #:title "Account settings · WikiMusic"
+                   #:robots "noindex, nofollow"
+                   #:is-logged-in is-logged-in
+                   #:body `((div (@ (class "wm-list"))
+                                 (div (@ (class "wm-list-head"))
+                                      ,(wm-page-heading "wm-list-title"
+                                                        (G_ "account settings"))
+                                      (div (@ (class "wm-list-tools"))
+                                           (a (@ (href "/me")
+                                                 (class "wm-button-quiet"))
+                                              ,(G_ "back to me"))))
+                                 ,@(if rejection
+                                     `((p (@ (role "status")
+                                              (class "wm-account-note"))
+                                           ,rejection))
+                                     '())
+                                 (article (@ (class "wm-account"))
+                                          (h2 ,(G_ "the account"))
+                                          (dl (@ (class "wm-facts"))
+                                              (div (@ (class "wm-fact"))
+                                                   (dt ,(G_ "address"))
+                                                   (dd ,email))
+                                              (div (@ (class "wm-fact"))
+                                                   (dt ,(G_ "state"))
+                                                   (dd ,state)))
+                                          (h3 ,(G_ "change password"))
+                                          (form (@ (method POST)
+                                                   (action "/me/password"))
+                                                (div ,(input #:label (G_ "current password")
+                                                             #:name "current-password"
+                                                             #:type 'password
+                                                             #:required #t
+                                                             #:autocomplete "current-password"))
+                                                (div ,(input #:label (G_ "new password")
+                                                             #:name "new-password"
+                                                             #:type 'password
+                                                             #:required #t
+                                                             #:autocomplete "new-password"))
+                                                (div ,(input #:label (G_ "confirm new password")
+                                                             #:name "confirm-password"
+                                                             #:type 'password
+                                                             #:required #t
+                                                             #:autocomplete "new-password"))
+                                                (p (@ (class "wm-account-note"))
+                                                   ,(G_
+                                                     "changing the password ends every session, including this one; you will sign in again"))
+                                                (div ,(submit-button (G_ "change password"))))
+                                          (h3 ,(G_ "change address"))
+                                          (form (@ (method POST)
+                                                   (action "/me/email"))
+                                                (div ,(input #:label (G_ "new address")
+                                                             #:name "new-email"
+                                                             #:type 'email
+                                                             #:required #t))
+                                                (p (@ (class "wm-account-note"))
+                                                   ,(G_
+                                                     "the new address is used only after a link sent to it is opened; until then the old address stays"))
+                                                (div ,(submit-button (G_
+                                                                      "send the confirmation link"))))
+                                          (h3 ,(G_ "take your data"))
+                                          (p ,(G_ "one JSON file with the rows this account made"))
+                                          (a (@ (href "/me/export.json")
+                                                (class "wm-button-quiet"))
+                                             ,(G_ "download the export"))
+                                          (h3 ,(G_ "close this account"))
+                                          (p ,(G_
+                                               "closing keeps every contribution and its author. The account stops being able to sign in or act, and every session ends."))
+                                          (p (@ (class "wm-account-note"))
+                                             ,(G_ "this cannot be undone from the site"))
+                                          (form (@ (method POST)
+                                                   (action "/me/close"))
+                                                (div ,(input #:label (G_ "current password")
+                                                             #:name "current-password"
+                                                             #:type 'password
+                                                             #:required #t
+                                                             #:autocomplete "current-password"))
+                                                (div ,(input #:type 'checkbox
+                                                             #:label (G_
+                                                                     "I understand this account will be closed")
+                                                             #:name "confirm"
+                                                             #:value "yes"
+                                                             #:required #t))
+                                                (div ,(button (G_ "close this account")
+                                                              #:type 'submit
+                                                              #:background '(bg-redwood-700)
+                                                              #:color '(text-stone-300)
+                                                              #:hover-background '(hover:bg-redwood-900))))
+                                          (h3 ,(G_ "privacy"))
+                                          (p ,(G_ "what is stored, why, and how to leave"))
+                                          (a (@ (href "/privacy")
+                                                (class "wm-button-quiet"))
+                                             ,(G_ "read the privacy note"))))))))

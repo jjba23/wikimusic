@@ -400,6 +400,11 @@ the same string however it is nested."
                         #:size '(text-md)
                         #:color link-ink
                         #:hover link-hover-ink)
+                    ,(a (G_ "privacy")
+                        #:href "/privacy"
+                        #:size '(text-md)
+                        #:color link-ink
+                        #:hover link-hover-ink)
                     ;; Where the code is, where the manual is and where the licence is
                     ;; written out are the deployment's to name, not this view's: a
                     ;; fork reads its own source, and an instance that mirrors the
@@ -1305,7 +1310,33 @@ unchanged.  Everything else a page is built from is text."
                          #:color '(text-stone-100)
                          #:background '(bg-redwood-500)
                          #:hover-background '(hover:bg-redwood-900
-                                              dark:hover:bg-redwood-300))))))
+                                              dark:hover:bg-redwood-300)))
+          ;; A reader who finds a comment out of place can say so without an
+          ;; account, and without leaving the page.
+          (details (summary (@ (class ,(mk-class '(cursor-pointer text-sm
+                                                                  text-onyx-500
+                                                                  dark:text-stone-300))))
+                            ,(G_ "report"))
+                   (form (@ (method POST)
+                            (action "/reports/comment"))
+                         (input (@ (type hidden)
+                                   (name entity)
+                                   (value ,entity)) "")
+                         (input (@ (type hidden)
+                                   (name entity-identifier)
+                                   (value ,entity-identifier)) "")
+                         (input (@ (type hidden)
+                                   (name comment)
+                                   (value ,comment-identifier)) "")
+                         (select (@ (name "reason"))
+                                 (option (@ (value "spam"))
+                                         ,(G_ "spam"))
+                                 (option (@ (value "abuse"))
+                                         ,(G_ "abuse"))
+                                 (option (@ (value "other"))
+                                         ,(G_ "other")))
+                         ,(button (G_ "send the report")
+                                  #:type 'submit))))))
 
 (define* (render-comment G_
                          user-alist

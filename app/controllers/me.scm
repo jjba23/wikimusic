@@ -8,11 +8,14 @@
 (import (wikimusic html)
   (web uri)
   (ice-9 string-fun)
+  (srfi srfi-13)
+  (json)
   (wikimusic config)
   (wikimusic env)
   (wikimusic auth)
   (wikimusic controller)
   (wikimusic limits)
+  (wikimusic registration)
   (wikimusic sqlite util)
   (wikimusic sqlite user)
   (wikimusic domain user)
@@ -545,3 +548,368 @@ exists and that a mail was expected -- can say that it was not."
                                                               #:duration-millis
                                                               8000)))
                            #:status 302)]))))
+
+;;; ====== A reader manages their own account ======
+;;;
+;;; The three changes above are the administrator's; these are the account's
+;;; own.  A password change and an address change both end every session,
+;;; because both are credentials: the reader signs in again with the new one,
+;;; and a reset or a verification link cannot be used to keep an old session
+;;; alive.  Closing an account writes `state = 'closed'` and touches nothing
+;;; else, so every row the account made keeps its author.
+
+(define (settings-redirect rc query)
+  "Send the request in RC to the settings page with QUERY saying what happened."
+  (redirect-to rc
+               (string->uri (format #f "~a/me/settings?~a"
+                                    (current-myhost) query))
+               #:status 302))
+
+(define (settings-user rc)
+  "Return the row of the account the request in RC is signed in as, or #f."
+  (let ((session (session-payload rc)))
+    (and session
+      (string-keyed
+       (get-user-by-id (make-sqlite-user-repository rc)
+                       (assoc-ref session 'owner-id))))))
+
+(define (plausible-address? email)
+  "Return #t when EMAIL can be an email address."
+  (and (string? email)
+    (> (string-length email) 2)
+    (<= (string-length email) 256)
+    (not (string-any char-whitespace? email))
+    (let ((at (string-index email #\@)))
+      (and at (> at 0) (< at (- (string-length email) 1))))))
+
+(define (send-email-change-mail u new-email)
+  "Ask pingwing to mail U the link that moves the account to NEW-EMAIL."
+  (send-to-pingwing
+   #:body `((task-type . send-email)
+            (template . verify-email)
+            (template-vars (system-name . Wikimusic)
+                           (username unquote
+                                     (or (assoc-ref u "username") ""))
+                           (user unquote new-email)
+                           (verify-link unquote
+                                        (format #f
+                                                "~a/me/email/verify/~a"
+                                                (current-myhost)
+                                                (email-change-token
+                                                 (assoc-ref u "identifier")
+                                                 new-email))))
+            (sender-name unquote (mail-sender-name))
+            (sender-address unquote (mail-sender-address))
+            (subject . "Wikimusic - Confirm your new email address")
+            (recipients . #(((name unquote
+                                   (or (assoc-ref u "username") ""))
+                            (address unquote new-email)))))))
+
+(get "/me/settings"
+     #:mime 'xml
+     #:i18n '(cookie "lang")
+     #:cookies #t
+     (lambda (rc)
+       (define (show)
+         (let ((user (settings-user rc)))
+           (if (not user)
+             (back-to-login rc)
+             (response-emit (:mime rc
+                                   (settings-page (:i18n rc)
+                                                  #:user user
+                                                  #:rejected (get-from-qstr rc
+                                                                           "rejected")
+                                                  #:is-logged-in (:cookies-value
+                                                                  rc
+                                                                  session-cookie-name)))))))
+       (bewaking-endpoint #:token-name 'x-bewaking-wikimusic
+                          #:needed-permissions '()
+                          #:rc rc
+                          #:happy-flow show
+                          #:unhappy-flow back-to-login)))
+
+(post "/me/password"
+      #:cookies #t
+      #:i18n '(cookie "lang")
+      (lambda (rc)
+        (define (change)
+          (let* ((G_ (:i18n rc))
+                 (body (body-alist rc))
+                 (user (settings-user rc))
+                 (current (assoc-ref body "current-password"))
+                 (new (assoc-ref body "new-password"))
+                 (confirm (assoc-ref body "confirm-password")))
+            (cond
+              [(not user) (back-to-login rc)]
+              [(not (verify-password current
+                                     #:hash (assoc-ref user "password")
+                                     #:salt (assoc-ref user "salt")))
+               (settings-redirect rc "rejected=password-wrong")]
+              [(not (and (string? new) (equal? new confirm)))
+               (settings-redirect rc "rejected=password-mismatch")]
+              [(not (strong-password? #:password new))
+               (settings-redirect rc "rejected=password-weak")]
+              [else
+               (sql-execute! rc
+                             (sql-update 'users
+                                         `((password unquote
+                                                     (hash-password new))
+                                           (salt . "")
+                                           (sessions-valid-from unquote
+                                                                (current-time)))
+                                         #:where `((identifier unquote
+                                                               (assoc-ref
+                                                                user
+                                                                "identifier"))))
+                             #:name "change-own-password")
+               (forget-cookie! rc session-cookie-name)
+               (redirect-to rc
+                            (string->uri (format #f
+                                                 "~a/login?password-changed=true~a"
+                                                 (current-myhost)
+                                                 (notice-query #:title (G_
+                                                                        "your password has been changed")
+                                                               #:body (G_
+                                                                       "sign in again with the new one")
+                                                               #:duration-millis
+                                                               10000)))
+                            #:status 302)])))
+        (bewaking-endpoint #:token-name 'x-bewaking-wikimusic
+                           #:needed-permissions '()
+                           #:rc rc
+                           #:happy-flow change
+                           #:unhappy-flow back-to-login)))
+
+(post "/me/email"
+      #:cookies #t
+      #:i18n '(cookie "lang")
+      (lambda (rc)
+        (define (ask)
+          (let* ((body (body-alist rc))
+                 (new-email (normalize-email (assoc-ref body "new-email")))
+                 (user (settings-user rc))
+                 (repository (make-sqlite-user-repository rc))
+                 (existing (and new-email
+                                (get-user-by-email repository new-email))))
+            (cond
+              [(not user) (back-to-login rc)]
+              [(not (plausible-address? new-email))
+               (settings-redirect rc "rejected=email-invalid")]
+              [(equal? new-email (assoc-ref user "email"))
+               (settings-redirect rc "rejected=email-same")]
+              [(and existing
+                 (not (equal? (assq-ref existing 'identifier)
+                              (assoc-ref user "identifier"))))
+               (settings-redirect rc "rejected=email-taken")]
+              [else
+               (let ((queued? (send-email-change-mail user new-email)))
+                 (settings-redirect rc (if queued?
+                                         "sent=email"
+                                         "rejected=email-not-sent")))])))
+        (bewaking-endpoint #:token-name 'x-bewaking-wikimusic
+                           #:needed-permissions '()
+                           #:rc rc
+                           #:happy-flow ask
+                           #:unhappy-flow back-to-login)))
+
+;; The link the new address received.  It is applied without a session: the
+;; token is the proof that the person holding the link owns the address, and a
+;; mail client may not carry the cookie the request was made with.
+(get "/me/email/verify/:token"
+     #:mime 'xml
+     #:i18n '(cookie "lang")
+     #:cookies #t
+     (lambda (rc)
+       (let* ((G_ (:i18n rc))
+              (pair (email-change-payload (params rc "token")))
+              (user-id (and pair (car pair)))
+              (new-email (and pair (cdr pair)))
+              (repository (make-sqlite-user-repository rc))
+              (user (and user-id (get-user-by-id repository user-id)))
+              (existing (and new-email
+                             (get-user-by-email repository new-email))))
+         (cond
+           [(or (not pair) (not user))
+            (redirect-to rc
+                         (string->uri (format #f
+                                              "~a/login?email-link-expired=true~a"
+                                              (current-myhost)
+                                              (notice-query #:title (G_
+                                                                     "this address link has expired")
+                                                            #:body (G_
+                                                                    "ask for a new one from your account settings")
+                                                            #:duration-millis
+                                                            10000)))
+                         #:status 302)]
+           [(and existing
+              (not (equal? (assq-ref existing 'identifier) user-id)))
+            (redirect-to rc
+                         (string->uri (format #f
+                                              "~a/login?email-taken=true~a"
+                                              (current-myhost)
+                                              (notice-query #:title (G_
+                                                                     "that address is already in use")
+                                                            #:body (G_
+                                                                    "another account uses it; nothing was changed")
+                                                            #:duration-millis
+                                                            10000)))
+                         #:status 302)]
+           [else
+            (sql-execute! rc
+                          (sql-update 'users
+                                      `((email unquote new-email)
+                                        (sessions-valid-from unquote
+                                                             (current-time)))
+                                      #:where `((identifier unquote user-id)))
+                          #:name "change-email")
+            (forget-cookie! rc session-cookie-name)
+            (redirect-to rc
+                         (string->uri (format #f
+                                              "~a/login?email-changed=true~a"
+                                              (current-myhost)
+                                              (notice-query #:title (G_
+                                                                     "your address has been changed")
+                                                            #:body (format #f
+                                                                           (G_
+                                                                            "sign in with ~a")
+                                                                           new-email)
+                                                            #:duration-millis
+                                                            12000)))
+                         #:status 302)]))))
+
+(post "/me/close"
+      #:cookies #t
+      #:i18n '(cookie "lang")
+      (lambda (rc)
+        (define (close)
+          (let* ((G_ (:i18n rc))
+                 (body (body-alist rc))
+                 (user (settings-user rc))
+                 (current (assoc-ref body "current-password"))
+                 (confirm (assoc-ref body "confirm")))
+            (cond
+              [(not user) (back-to-login rc)]
+              [(not (verify-password current
+                                     #:hash (assoc-ref user "password")
+                                     #:salt (assoc-ref user "salt")))
+               (settings-redirect rc "rejected=close-wrong")]
+              [(not (equal? confirm "yes"))
+               (settings-redirect rc "rejected=close-confirm")]
+              [else
+               (sql-execute! rc
+                             (sql-update 'users
+                                         `((state . "closed")
+                                           (sessions-valid-from unquote
+                                                                (current-time)))
+                                         #:where `((identifier unquote
+                                                               (assoc-ref
+                                                                user
+                                                                "identifier"))))
+                             #:name "close-account")
+               (forget-cookie! rc session-cookie-name)
+               (redirect-to rc
+                            (string->uri (format #f
+                                                 "~a/login?account-closed=true~a"
+                                                 (current-myhost)
+                                                 (notice-query #:title (G_
+                                                                        "this account is closed")
+                                                               #:body (G_
+                                                                       "every contribution stays; the account can no longer sign in")
+                                                               #:duration-millis
+                                                               12000)))
+                            #:status 302)])))
+        (bewaking-endpoint #:token-name 'x-bewaking-wikimusic
+                           #:needed-permissions '()
+                           #:rc rc
+                           #:happy-flow close
+                           #:unhappy-flow back-to-login)))
+
+;;; ====== Taking one's own rows away ======
+;;;
+;;; The export is a JSON file of the rows the account made, and nothing else:
+;;; an indexed read per table on `created_by`, the account's own details with
+;;; the password and salt left out, and the response named a download.  It is
+;;; the answer to "can I take my data with me?" that a site asking the public
+;;; for contributions owes them.
+
+(define (export-rows rc table user-id)
+  "Return TABLE's rows whose creator is USER-ID, ready for JSON."
+  (map (lambda (row)
+         (map (lambda (cell)
+                (cons (symbol->string (car cell))
+                      (let ((value (cdr cell)))
+                        (if (eq? value #f) "" value))))
+              row))
+       (sql-rows rc
+                 (sql-select table
+                             #:where `((created-by unquote user-id))))))
+
+(define (export-object rc user)
+  "Return the export of USER's own rows, as `scm->json-string' takes it."
+  (let ((user-id (assoc-ref user "identifier")))
+    `((account . ,(list (cons 'id user-id)
+                        (cons 'username
+                              (or (assoc-ref user "username") ""))
+                        (cons 'email (or (assoc-ref user "email") ""))
+                        (cons 'state (or (assoc-ref user "state") "active"))
+                        (cons 'created_at
+                              (or (assoc-ref user "created_at") ""))
+                        (cons 'verified_at
+                              (or (assoc-ref user "verified_at") ""))
+                        (cons 'permissions
+                              (list->vector
+                               (map symbol->string
+                                    (permissions-from-column
+                                     (assoc-ref user "permissions")))))))
+      (songs . ,(list->vector (export-rows rc 'songs user-id)))
+      (artists . ,(list->vector (export-rows rc 'artists user-id)))
+      (genres . ,(list->vector (export-rows rc 'genres user-id)))
+      (versions . ,(list->vector (export-rows rc 'song_contents user-id)))
+      (song_comments . ,(list->vector (export-rows rc 'song_comments
+                                                   user-id)))
+      (artist_comments . ,(list->vector (export-rows rc 'artist_comments
+                                                     user-id)))
+      (genre_comments . ,(list->vector (export-rows rc 'genre_comments
+                                                    user-id)))
+      (article_comments . ,(list->vector (export-rows rc
+                                                      'article_comments
+                                                      user-id)))
+      (articles . ,(list->vector (export-rows rc 'articles user-id)))
+      (song_opinions . ,(list->vector (export-rows rc 'song_opinions
+                                                   user-id)))
+      (artist_opinions . ,(list->vector (export-rows rc 'artist_opinions
+                                                     user-id)))
+      (genre_opinions . ,(list->vector (export-rows rc 'genre_opinions
+                                                    user-id)))
+      (song_artworks . ,(list->vector (export-rows rc 'song_artworks
+                                                   user-id)))
+      (artist_artworks . ,(list->vector (export-rows rc 'artist_artworks
+                                                     user-id)))
+      (genre_artworks . ,(list->vector (export-rows rc 'genre_artworks
+                                                    user-id))))))
+
+(get "/me/export.json"
+     #:i18n '(cookie "lang")
+     #:cookies #t
+     (lambda (rc)
+       (define (export)
+         (let* ((session (session-payload rc))
+                (user (and session
+                           (string-keyed
+                            (get-user-by-id (make-sqlite-user-repository rc)
+                                            (assoc-ref session
+                                                       'owner-id))))))
+           (if (not user)
+             (back-to-login rc)
+             (response-emit (scm->json-string (export-object rc user))
+                            #:status 200
+                            #:headers '((content-type application/json
+                                                      (charset . "UTF-8"))
+                                        (content-disposition attachment
+                                                             (filename .
+                                                                       "wikimusic-export.json")))))))
+       (bewaking-endpoint #:token-name 'x-bewaking-wikimusic
+                          #:needed-permissions '()
+                          #:rc rc
+                          #:happy-flow export
+                          #:unhappy-flow back-to-login)))

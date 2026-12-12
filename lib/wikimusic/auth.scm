@@ -82,7 +82,8 @@
                                 all-permissions
                                 default-contributor-permissions
                                 grantable-permissions
-                                may-grant-permissions?))
+                                may-grant-permissions?
+                                may-moderate?))
 
 ;;; ====== Sessions ======
 
@@ -227,15 +228,17 @@ here so a cutoff is never compared as a string."
       (get-user-by-id (make-sqlite-user-repository rc) identifier))))
 
 (define (session-not-retired? row payload)
-  "Return #t when PAYLOAD was issued after ROW's session cutoff.
+  "Return #t when PAYLOAD was issued at or after ROW's session cutoff.
 
 An account that has never had a cutoff has nothing to compare, and a token
-without an issue time is left to the expiry check that already admitted it."
+without an issue time is left to the expiry check that already admitted it.  A
+token issued in the same second as the cutoff is accepted: the cutoff is
+written when the change is made, and a sign-in right after it should work."
   (let ((cutoff (as-integer (assq-ref row 'sessions-valid-from)))
         (issued (as-integer (assoc-ref payload 'token-created-at))))
     (or (not cutoff)
       (not issued)
-      (< issued cutoff))))
+      (>= issued cutoff))))
 
 (define* (active-session #:key rc token (needed '()))
   "Return the session payload TOKEN carries when its account may still act.
@@ -415,6 +418,7 @@ the empty list when the column is empty or cannot be read."
   '(wikimusic:song-create wikimusic:song-delete
     wikimusic:artist-create wikimusic:artist-delete
     wikimusic:genre-create wikimusic:genre-delete
+    wikimusic:moderate
     wikimusic:user-create wikimusic:user-delete
     wikimusic:modify-permissions))
 
@@ -477,6 +481,21 @@ Each name may be a symbol or a string."
                     (memq permission held))
                   asked)
            #t))))
+
+;; The moderation grant is the one a route that hides a row or puts an account
+;; on hold asks for.  The super grant holds it too, so the people who already
+;; run an instance do not need a second grant to stop abuse.
+(define (may-moderate? session)
+  "Return #t when SESSION may act as a moderator.
+
+`wikimusic:moderate' is the grant the moderation routes name, and
+`wikimusic:modify-permissions' -- the super grant -- holds it as well.  A
+session with neither is refused, whatever else it holds."
+  (let ((permissions (assoc-ref session 'owner-permissions)))
+    (and permissions
+      (or (memq 'wikimusic:moderate permissions)
+        (memq 'wikimusic:modify-permissions permissions))
+      #t)))
 
 ;;; ====== Passwords ======
 

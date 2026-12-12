@@ -236,9 +236,15 @@
                                  #:title (G_ "check your email")
                                  #:body (G_ "confirm the address first; the link is in the mail we sent you"))]
                 [(string=? state "suspended")
-                 (refuse-sign-in rc G_
-                                 #:title (G_ "this account is on hold")
-                                 #:body (G_ "an administrator has put it on hold; nothing was signed in"))]
+                 (let ((reason (assq-ref user 'suspension-reason)))
+                   (refuse-sign-in
+                    rc G_
+                    #:title (G_ "this account is on hold")
+                    #:body (if (and (string? reason)
+                                   (not (string-null? reason)))
+                             (format #f (G_ "an administrator put it on hold: ~a")
+                                     reason)
+                             (G_ "an administrator has put it on hold; nothing was signed in"))))]
                 [(not (string=? state "active"))
                  (refuse-sign-in rc G_
                                  #:title (G_ "this account is closed")

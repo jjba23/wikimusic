@@ -199,6 +199,15 @@
                                                     #:value ""
                                                     #:required #t)
                                             (div ,(submit-button (G_ "send a new link")))))
+                                 (p (@ (class ,(mk-class '(text-sm
+                                                           font-light
+                                                           text-onyx-300
+                                                           dark:text-stone-300))))
+                                    ,(G_
+                                      "what wikimusic keeps about an account, why, and how to take it away is in the")
+                                    " "
+                                    (a (@ (href "/privacy"))
+                                       ,(G_ "privacy note")))
                                  (p (@ (class ,(mk-class '(py-2))))
                                     ,(G_ "already have an account?")
                                     " "

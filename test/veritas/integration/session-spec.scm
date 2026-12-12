@@ -29,6 +29,10 @@
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-11)
   #:use-module (web uri)
+  #:use-module (web client)
+  #:use-module (web response)
+  #:use-module (rnrs bytevectors)
+  #:use-module (ice-9 iconv)
   #:use-module (wikimusic auth)
   #:use-module (wikimusic env)
   #:use-module (bewaking bewaking)
@@ -61,6 +65,25 @@
   (and=> (post-json-with-headers (current-instance) path body
                                  #:cookie cookie)
          car))
+
+(define (get-with-cookie path cookie)
+  "Return `(CODE HEADERS BODY)' for PATH asked for as COOKIE."
+  (catch #t
+    (lambda ()
+      (let-values (((response body)
+                    (http-get (format #f "http://127.0.0.1:~a~a"
+                                      (instance-port (current-instance))
+                                      path)
+                              #:headers (if cookie
+                                          `((cookie . ,cookie))
+                                          '()))))
+        (list (response-code response)
+              (response-headers response)
+              (cond
+                [(string? body) body]
+                [(bytevector? body) (utf8->string body)]
+                [else ""]))))
+    (lambda args #f)))
 
 (define (set-cookie-of answer)
   "Return the set-cookie lines ANSWER carries as a list."
@@ -222,14 +245,14 @@
           #:got (post-status #f "/password/do-reset" body))
         (assert-equal #:name "the old cookie is no longer a session"
           #:expect 302
-          #:got (post-status (reset-cookie) "/songs/new" song-body))
+          #:got (car (get-with-cookie "/me/export.json" (reset-cookie))))
         (let ((fresh (sign-in! (current-instance) "reset@example.org"
                                new-password)))
           (assert-true (and fresh (string? fresh))
             #:name "the new password opens a session")
-          (assert-equal #:name "and that session may write"
-            #:expect 302
-            #:got (post-status fresh "/songs/new" song-body)))))))
+          (assert-equal #:name "and that session may act"
+            #:expect 200
+            #:got (car (get-with-cookie "/me/export.json" fresh))))))))
 
 (define (spec)
   (call-with-serving-instance

@@ -38,12 +38,17 @@
   ;; Oldest first: a thread is read in the order it was written, unlike a list
   ;; of articles, which is read newest first because a reader is catching up.
   (define* (get-article-comments ids
-                                 #:key (order-by '((created-at asc))))
+                                 #:key (order-by '((created-at asc)))
+                                 (include-hidden? #f))
     (execute-read "get-article-comments"
                   (sql-select 'article_comments
                               #:columns columns
-                              #:where (list (list 'article-identifier
-                                                  'in ids))
+                              #:where (if include-hidden?
+                                        (list (list 'article-identifier
+                                                    'in ids))
+                                        (list (cons 'visibility-status 0)
+                                              (list 'article-identifier
+                                                    'in ids)))
                               #:order-by order-by)))
 
   (define (insert-article-comment attrs)

@@ -23,6 +23,41 @@ The file starts at =v1.19.0=; the releases before it are on the forge, at
 :CUSTOM_ID: unreleased
 :END:
 
+* v1.29.0 (2026-12-12)
+
+** Added
+
+- An account manages itself at =/me/settings=: change the password (the current
+  one and the new one twice; the change ends every session, including the one it
+  was made in), move to a new address (the link mailed to it is what writes the
+  address, and the old one stays until it is opened), and close the account
+  (it becomes =closed=, every contribution keeps its author, every session
+  ends).  =GET /me/export.json= is one JSON file of the account's own rows --
+  songs, artists, genres, versions, comments, opinions, artworks and articles
+  -- with the account's details and no password or salt.  A privacy note at
+  =/privacy= says what is stored, why and how to leave, and is linked from the
+  footer, the sign-up page and the settings page.
+
+- Moderation: a =wikimusic:moderate= grant (the super grant holds it too),
+  =/moderate/comments= with a hide/restore control for the newest comments of
+  songs, artists, genres and articles, and =/moderate/accounts= with a
+  suspend/restore control that stores a reason and ends the account's sessions.
+  A hidden comment keeps its row, gets =visibility_status = 1= and =approved_by=
+  set, and is filtered out of every read path.  Every comment has a report
+  control, open to readers, and one report per reader and comment is kept in
+  =comment_reports=.  Every moderation action writes a line with
+  =(wikimusic log)=.
+
+** Fixed
+
+- A session's cutoff was compared the wrong way round in v1.28.0: an old token
+  was read as live and a token issued after a password reset or permission
+  change as retired.  It now retires a token issued before
+  =sessions_valid_from= and accepts one issued at or after it, so a password
+  reset really does end the sessions it was meant to end.  The session and
+  account suites now use the export route, whose answer is a 200 for a live
+  session and a 302 for a dead one, so the test can tell the two apart.
+
 * v1.28.0 (2026-12-12)
 
 ** Added

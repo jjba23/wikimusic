@@ -153,7 +153,35 @@ That is what its reader typed, the name of the account it was written from, or
           (p (@ (class ,(mk-class '(text-sm
                                     text-onyx-500
                                     dark:text-stone-300))))
-             ,(or (assq-ref comment 'created-at) "")))))
+             ,(or (assq-ref comment 'created-at) ""))
+          (details (summary (@ (class ,(mk-class '(cursor-pointer text-sm
+                                                                  text-onyx-500
+                                                                  dark:text-stone-300))))
+                            ,(G_ "report"))
+                   (form (@ (method POST)
+                            (action "/reports/comment"))
+                         (input (@ (type hidden)
+                                   (name entity)
+                                   (value "article")) "")
+                         (input (@ (type hidden)
+                                   (name entity-identifier)
+                                   (value ,(or (assq-ref comment
+                                                         'article-identifier)
+                                               ""))) "")
+                         (input (@ (type hidden)
+                                   (name comment)
+                                   (value ,(or (assq-ref comment
+                                                         'identifier)
+                                               ""))) "")
+                         (select (@ (name "reason"))
+                                 (option (@ (value "spam"))
+                                         ,(G_ "spam"))
+                                 (option (@ (value "abuse"))
+                                         ,(G_ "abuse"))
+                                 (option (@ (value "other"))
+                                         ,(G_ "other")))
+                         ,(button (G_ "send the report")
+                                  #:type 'submit))))))
 
 (define* (articles-list-page G_
                              #:key articles pages page is-logged-in)

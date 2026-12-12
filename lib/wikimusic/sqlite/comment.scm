@@ -40,12 +40,19 @@
     (db-read conn))
 
   (define* (get-comments-by-entity-ids entity ids
-                                       #:key (order-by '((created-at desc))))
+                                       #:key (order-by '((created-at desc)))
+                                       (include-hidden? #f))
+    ;; A comment a moderator has hidden is kept, not deleted, so the page a
+    ;; reader reads filters it out here and the moderation list asks for both.
     (execute-read "get-comments-by-entity-ids"
                   (sql-select (table entity)
                               #:columns (columns entity)
-                              #:where (list (list (entity-column entity)
-                                                  'in ids))
+                              #:where (if include-hidden?
+                                        (list (list (entity-column entity)
+                                                    'in ids))
+                                        (list (cons 'visibility-status 0)
+                                              (list (entity-column entity)
+                                                    'in ids)))
                               #:order-by order-by)))
 
   (define* (get-comment-by-id entity id)
