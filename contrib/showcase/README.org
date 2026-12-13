@@ -2,14 +2,22 @@
 
 #+name: showcase
 The picture at the top of the README -- the one a visitor sees before reading
-a word -- is recorded by this directory.  It is a real session against a
-throw-away copy of the project's database, not a mock-up, and the same script
-that recorded it is what regenerates it for the next release.
+a word -- is ~pub/img/wikimusic-demo.gif~: a 20 second, 880x550 take of a real
+session against the live instance at
+[[https://wikimusic.jointhefreeworld.org][wikimusic.jointhefreeworld.org]].
+The tour only clicks what a reader would click, so what it shows is the site a
+visitor is served rather than a mock-up.
+
+This directory records the same kind of tour against a throw-away copy of the
+project's database, which is what makes a take reproducible offline and what a
+recording must use when it cannot touch the network.  ~run.sh~ writes that take
+to ~out/~; ~--install~ copies it over the picture the README shows, so the
+offline take and the live one are interchangeable.
 
 * What one run produces
 
-  A ~59 second, 1000x625 GIF at about 9 frames per second, written to
-  ~pub/img/wikimusic-demo.gif~, walking the happy path:
+  A ~59 second, 1000x625 GIF at about 9 frames per second, walking the happy
+  path:
 
   - the front page, top and shelf;
   - the songs list, sorted by views, with the tile-size switch and a search;

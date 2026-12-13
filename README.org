@@ -24,7 +24,7 @@ Guile Scheme, both hackable down to the last button, and both free software in
 the strict sense of the word.
 
 #+name: wikimusic-demo
-#+caption: A minute in WikiMusic: the front page, the songs list with its search, sort and tile-size controls, a song page with its tablature, its chord guide and its click track, an artist and a genre page, and the same pages in dark mode.
+#+caption: Twenty seconds in WikiMusic, recorded from the live instance: the front page, the songs list, a song page whose Guitar Pro file draws itself as notation and tablature, the same tab as text with the chords it names, the tuner, and the tab in dark mode.
 [[https://github.com/jjba23/wikimusic/raw/branch/trunk/pub/img/wikimusic-demo.gif]]
 
 - 🌍 *Read the biggest instance:* [[https://wikimusic.jointhefreeworld.org][wikimusic.jointhefreeworld.org]]
@@ -143,6 +143,33 @@ Wikimusic and Artanis are written using GNU Guile, one of the best implementatio
 - *Fully Customizable:* Hack the behavior and content of each UI element with Scheme code.
 - *Cross-platform:* Runs anywhere that Guile Scheme can run, and exposes web endpoints, and is thus accessible from computers, phones, etc.
 - *Free Software*: Contribute to its development or extend it with your own custom features.
+
+--------
+
+* A look inside
+:PROPERTIES:
+:CUSTOM_ID: a-look-inside
+:END:
+
+Three pages from the live instance, as a reader meets them -- recorded from the
+site itself, not drawn as a mock-up.
+
+#+name: song-notation
+#+caption: A song page whose Guitar Pro 5 file is drawn as notation and tablature in the page, and played back there.
+#+attr_html: :width 720
+[[file:shots/song-desktop-light.png]]
+
+#+name: song-tab-chords
+#+caption: The same song as text: its ASCII tab, with the chords it names turned into a fingering guide above it.
+#+attr_html: :width 720
+[[file:shots/tab-chords-light.png]]
+
+#+name: tuner
+#+caption: =/tuner=, where a guitar, a bass, a ukulele and the orchestral strings are each named with their frequencies and read from a microphone in the browser.
+#+attr_html: :width 720
+[[file:shots/tuner-desktop-light.png]]
+
+The songs list, a phone and the dark theme are under =shots/= as well.
 
 --------
 
