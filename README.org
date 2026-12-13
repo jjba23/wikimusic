@@ -11,7 +11,7 @@
 
 [[./pub/img/wikimusic-demo.gif]]
 
--#+attr_html: :width 160 :alt WikiMusic logo
+#+attr_html: :width 130 :alt WikiMusic logo
 [[./pub/img/wikimusic-logo.png]]
 
 *the free music knowledge encyclopaedia*: a community-run catalogue of songs,
