@@ -18,6 +18,20 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.32.2 (2026-12-13)
+
+** Changed
+
+- The pinned channels move to Guix master 3117a44 and jointhefreeworld 2.0.21,
+  which carries guile-bewaking 3.0.1.  Sealing now refuses a key shorter than 32
+  bytes under PBKDF2, or one key used for both layers, and bounds the Argon2id
+  cost an inbound envelope may ask for at 64 MiB; a derived-key cache makes a
+  repeated session open skip its key derivation.  Sessions and the links the site
+  mails are still BWK5 envelopes, so no open session or mailed link ends, and the
+  instance's own keys in env.scm already differ and are longer than the rule,
+  which the manual now states.  Nothing in the site's routes, REST API or
+  configuration changed.
+
 * v1.32.1 (2026-12-12)
 :PROPERTIES:
 :CUSTOM_ID: v1-32-1
