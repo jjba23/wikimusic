@@ -364,22 +364,20 @@ permission, which the order they are written in does not change."
                                                                    bg-stone-300
                                                                    dark:bg-stone-900))))
                                             (input (@ (hidden true)
-                                                      (name email)
-                                                      (value ,email)) "")
-                                            (input (@ (hidden true)
                                                       (name reset-token)
-                                                      (value ,token)) "")
+                                                      (value ,token)))
                                             ;; A submission that came back is
                                             ;; announced, not silently
                                             ;; repeated: the reader is owed
                                             ;; the reason while they retype.
-                                            ,(when rejection
-                                               `(p (@ (role alert)
-                                                      (class ,(mk-class '(text-persia-pink-900
-                                                                          dark:text-persia-pink-300
-                                                                          font-bold
-                                                                          py-2))))
-                                                   ,rejection))
+                                            ,@(if rejection
+                                                `((p (@ (role alert)
+                                                        (class ,(mk-class '(text-persia-pink-900
+                                                                            dark:text-persia-pink-300
+                                                                            font-bold
+                                                                            py-2))))
+                                                    ,rejection))
+                                                '())
                                             ;; The meter is decoration on top
                                             ;; of a form that already works:
                                             ;; the fields are ordinary
@@ -419,9 +417,15 @@ permission, which the order they are written in does not change."
                                                          #:required #t
                                                          #:autocomplete
                                                          "new-password")
+                                                 ;; The meter needs a body: a childless element
+                                                 ;; is serialised as `<progress ... />', which
+                                                 ;; HTML reads as an open tag, and everything
+                                                 ;; after it becomes its fallback content --
+                                                 ;; which is where the confirmation field went.
                                                  (progress (@ (max "4")
                                                               (value "0")
-                                                              (class ,(mk-class '(hg-progress)))))
+                                                              (class ,(mk-class '(hg-progress))))
+                                                           "")
                                                  (p (@ (data-password-strength-saying
                                                         "")
                                                        (aria-live polite)

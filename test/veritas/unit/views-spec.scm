@@ -1162,6 +1162,35 @@ own column is the two creates and nothing else."
                        #t)
         #:name "and the way from one that may"))))
 
+;;; ====== The password reset page ======
+;;;
+;;; The meter between the two password fields is a `progress' element, and
+;;; Artanis closes a childless element as `<progress ... />'.  HTML reads that
+;;; as an *open* tag: the confirmation field and the button that follow it
+;;; became the meter's fallback content, which a browser does not render, so a
+;;; reader could not confirm the password and the reset never went through.
+;;; Both halves are pinned here: the meter is closed, and the fields the
+;;; submission needs are siblings of it.
+
+(define (reset-page-html)
+  "Return the page a reset link opens, as HTML."
+  (render (reset-password-page G_
+                               #:token "BWK5.default.1.2.a-token"
+                               #:email "joe@example.org")))
+
+(define reset-suite
+  (suite "The password reset page"
+    (test "the confirmation field is not swallowed by the meter"
+      (let ((html (reset-page-html))
+            (self-closed (make-regexp
+                          "<(progress|div|form|p|label|button)[ >][^>]*/>")))
+        (assert-false (and (regexp-exec self-closed html) #t)
+          #:name "no element of the form is closed as a self-closed tag")
+        (assert-true (and (string-contains html "name=\"confirm-password\"") #t)
+          #:name "the confirmation field is in the form")
+        (assert-true (and (string-contains html "name=\"reset-token\"") #t)
+          #:name "and so is the token the submission carries")))))
+
 (define (spec)
   (veritas-run locale-suite
     ascii-suite
@@ -1177,4 +1206,5 @@ own column is the two creates and nothing else."
     menu-suite
     editing-suite
     accounts-suite
-    account-suite))
+    account-suite
+    reset-suite))

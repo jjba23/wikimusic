@@ -475,7 +475,6 @@ exists and that a mail was expected -- can say that it was not."
       (lambda (rc)
         (let* ((G_ (:i18n rc))
                (body (body-alist rc))
-               (email (assoc-ref body "email"))
                (reset-token (assoc-ref body "reset-token"))
                (new-password (assoc-ref body "new-password"))
                (confirm-password (assoc-ref body "confirm-password"))
