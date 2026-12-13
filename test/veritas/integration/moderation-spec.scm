@@ -92,7 +92,7 @@
   (sql! instance
         "insert into songs (identifier, display_name, created_by, visibility_status, created_at) values ('song-mod', 'A moderated song', 'u-owner', 0, '1700000000');")
   (sql! instance
-        "insert into song_comments (identifier, song_identifier, created_by, visibility_status, contents, created_at) values ('c-song', 'song-mod', 'u-owner', 0, 'a song comment to hide', '1700000000');")
+        "insert into song_comments (identifier, song_identifier, created_by, visibility_status, contents, created_at) values ('c-song', 'song-mod', 'u-owner', 0, 'a song comment to hide', '1700000000'), ('c-refuse', 'song-mod', 'u-owner', 0, 'a comment no reader may hide', '1700000001');")
   (sql! instance
         "insert into articles (identifier, display_name, kind, contents, created_by, visibility_status, created_at) values ('a-mod', 'A moderated article', 'tutorial', 'text', 'u-owner', 0, '1700000000');")
   (sql! instance
@@ -220,16 +220,19 @@
       (assert-equal #:name "hiding is a 403"
         #:expect 403
         #:got (post-status (reader-cookie)
-                           "/moderate/comments/song/c-song/visibility"
+                           "/moderate/comments/song/c-refuse/visibility"
                            "hidden=yes"))
       (assert-equal #:name "suspending is a 403"
         #:expect 403
         #:got (post-status (reader-cookie)
                            "/moderate/accounts/u-owner/state"
                            "state=suspended&reason=no"))
+      ;; Read on a comment of its own: another suite hides `c-song' while this
+      ;; one runs, and asking about that row would be asking about the other
+      ;; suite's work rather than about this refusal.
       (assert-equal #:name "and the rows are unchanged"
         #:expect "0"
-        #:got (sql-value "select visibility_status from song_comments where identifier = 'c-song'")))))
+        #:got (sql-value "select visibility_status from song_comments where identifier = 'c-refuse'")))))
 
 (define report-suite
   (suite "Reporting a comment"
