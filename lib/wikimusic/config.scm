@@ -146,7 +146,7 @@ deployment might leave empty."
 (define (source-repository-url)
   "Return the address a reader browses the source at."
   (config-value 'source-repository-url
-                #:default "https://codeberg.org/jjba23/wikimusic"))
+                #:default "https://github.com/jjba23/wikimusic"))
 
 (define (manual-url)
   "Return the address the manual is read at.

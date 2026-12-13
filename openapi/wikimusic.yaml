@@ -16,7 +16,7 @@ info:
     time.
   license:
     name: MIT
-    url: https://codeberg.org/jjba23/wikimusic/src/branch/main/LICENSE
+    url: https://github.com/jjba23/wikimusic/src/branch/main/LICENSE
 servers:
   - url: https://wikimusic.jointhefreeworld.org
     description: The reference instance

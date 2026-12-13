@@ -25,11 +25,10 @@ the strict sense of the word.
 
 #+name: wikimusic-demo
 #+caption: A minute in WikiMusic: the front page, the songs list with its search, sort and tile-size controls, a song page with its tablature, its chord guide and its click track, an artist and a genre page, and the same pages in dark mode.
-[[https://codeberg.org/jjba23/wikimusic/raw/branch/trunk/pub/img/wikimusic-demo.gif]]
+[[https://github.com/jjba23/wikimusic/raw/branch/trunk/pub/img/wikimusic-demo.gif]]
 
 - 🌍 *Read the biggest instance:* [[https://wikimusic.jointhefreeworld.org][wikimusic.jointhefreeworld.org]]
 - 📖 *Read this document rendered as HTML:* [[https://jointhefreeworld.org/manuals/wikimusic/][the WikiMusic manual]]
-- 💾 *Read the source (and send PR/issues/patches):* [[https://codeberg.org/jjba23/wikimusic][codeberg.org/jjba23/wikimusic]]
 - 🗺️ *Follow what is next:* [[https://lucidplan.jointhefreeworld.org/tickets/wikimusic][the WikiMusic board]]
 - 📝 *Read what each release changed:* [[https://github.com/jjba23/wikimusic/blob/trunk/CHANGELOG.org][the release notes]]
 
@@ -72,7 +71,7 @@ This document is the project's README and its manual at once: it documents wikim
 :CUSTOM_ID: what-wikimusic-offers
 :END:
 
-wikimusic is powered by: [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://artanis.dev/][GNU Artanis]], [[https://sqlite.org/][SQLite]], [[https://codeberg.org/jjba23/olive-css][Olive CSS]], [[https://www.gnu.org/software/make/][GNU Make]], [[https://www.gnu.org/software/emacs/][Emacs]].
+wikimusic is powered by: [[https://www.gnu.org/software/guile/][Guile Scheme]], [[https://artanis.dev/][GNU Artanis]], [[https://sqlite.org/][SQLite]], [[https://github.com/jjba23/olive-css][Olive CSS]], [[https://www.gnu.org/software/make/][GNU Make]], [[https://www.gnu.org/software/emacs/][Emacs]].
 
 - *A gallery and a CMS in one*, built on Guile Scheme, GNU Artanis and SQLite,
   and written to be hacked: every piece of the interface is Scheme.
@@ -157,7 +156,7 @@ project's environment, make a database, and run the site.
 
 #+begin_src sh
 # 1. get the source
-git clone https://codeberg.org/jjba23/wikimusic.git
+git clone https://github.com/jjba23/wikimusic.git
 cd wikimusic
 
 # 2. enter the project's environment (all dependencies, pinned)
@@ -203,10 +202,10 @@ guix shell -m manifest.scm -- art work
   [[https://www.gnu.org/software/gettext/][gettext]], [[https://watchexec.github.io/][watchexec]], Emacs, and the Guile libraries wikimusic is built on --
   and ~channels.scm~ pins the Guile and Guix revision behind them.
 
-  The Guile libraries of the [[https://codeberg.org/jjba23/guix-jointhefreeworld][jointhefreeworld]] collection -- [[https://codeberg.org/jjba23/hygguile][hygguile]],
-  [[https://codeberg.org/jjba23/kracht][kracht]], [[https://codeberg.org/jjba23/scriba][scriba]], [[https://codeberg.org/jjba23/bewaking][bewaking]],
-  [[https://codeberg.org/jjba23/orgwebalchemy][orgwebalchemy]], [[https://github.com/jjba23/guile-openapi-generator][guile-openapi-generator]],
-  [[https://github.com/jjba23/olive-css][olive-css]], [[https://codeberg.org/jjba23/mutastructura][mutastructura]], [[https://github.com/jjba23/veritas][veritas]] and
+  The Guile libraries of the [[https://github.com/jjba23/guix-jointhefreeworld][jointhefreeworld]] collection -- [[https://github.com/jjba23/hygguile][hygguile]],
+  [[https://github.com/jjba23/kracht][kracht]], [[https://github.com/jjba23/scriba][scriba]], [[https://github.com/jjba23/bewaking][bewaking]],
+  [[https://github.com/jjba23/orgwebalchemy][orgwebalchemy]], [[https://github.com/jjba23/guile-openapi-generator][guile-openapi-generator]],
+  [[https://github.com/jjba23/olive-css][olive-css]], [[https://github.com/jjba23/mutastructura][mutastructura]], [[https://github.com/jjba23/veritas][veritas]] and
   guile-dokgen -- are not written down in ~manifest.scm~: they are imported
   from the channel pinned there, so a version bump is a new pin in
   ~channels.scm~ rather than nine edits to a manifest that had forked the
@@ -482,7 +481,7 @@ For running wikimusic yourself, you'll need to define and load a module called ~
 
 The two keys are the instance's own secrets and they are what seals a session, so a deployment generates its own rather than reusing these; the rest name the mail service the instance sends through.  Each key has to be at least 32 random bytes and the two have to differ: bewaking refuses to seal a session under a shorter key, or under one key used for both layers, and a deployment whose =env.scm= keeps a passphrase there finds out when the first sign-in is answered with an error rather than a cookie.
 
-[[https://codeberg.org/jjba23/pingwing][Pingwing]] is a mail and notification solution written in Guile Scheme and also part of the jointhefreeworld project.  It's used in WikiMusic for password resets, among other notifications.
+[[https://github.com/jjba23/pingwing][Pingwing]] is a mail and notification solution written in Guile Scheme and also part of the jointhefreeworld project.  It's used in WikiMusic for password resets, among other notifications.
 
 *** What an instance says about itself
 :PROPERTIES:
@@ -492,10 +491,10 @@ The two keys are the instance's own secrets and they are what seals a session, s
 The same module is where an instance says what it says about itself.  Every one of these is optional -- an instance that names none of them is wikimusic, unchanged -- and each of them is read where it is used rather than written into the page that shows it:
 
 #+begin_src scheme
-(define-public source-repository-url "https://codeberg.org/jjba23/wikimusic")
+(define-public source-repository-url "https://github.com/jjba23/wikimusic")
 
 ;; Defaults to the README in the repository above.
-(define-public manual-url "https://codeberg.org/jjba23/wikimusic/src/branch/trunk/README.org")
+(define-public manual-url "https://github.com/jjba23/wikimusic/src/branch/trunk/README.org")
 
 (define-public licence-url "https://opensource.org/license/mit")
 
@@ -546,7 +545,7 @@ You can automate the creation of the database, the enabling of [[https://sqlite.
 maak init-db
 #+end_src
 
-The schema is the migrations kept in the tree, under ~resources/migrations/sqlite~, and they are applied by [[https://codeberg.org/jjba23/mutastructura][mutastructura]], the migration tool pinned in ~manifest.scm~.  It keeps a ledger of what it has run in a ~migrations_history~ table of the database, applies only the migrations that are missing from it -- oldest first -- and records each file with a [[https://en.wikipedia.org/wiki/SHA-2][SHA256]] so a change to one is noticed.
+The schema is the migrations kept in the tree, under ~resources/migrations/sqlite~, and they are applied by [[https://github.com/jjba23/mutastructura][mutastructura]], the migration tool pinned in ~manifest.scm~.  It keeps a ledger of what it has run in a ~migrations_history~ table of the database, applies only the migrations that are missing from it -- oldest first -- and records each file with a [[https://en.wikipedia.org/wiki/SHA-2][SHA256]] so a change to one is noticed.
 
 To apply migrations to a database that already exists -- which is safe to run at any time, and the way to bring a deployment up to what the source in front of it expects -- run the same tool through its own task:
 
@@ -570,7 +569,7 @@ One migration rewrites what a row held before wikimusic kept text as typed: thos
 
 An account has a state in the =users= table, and it is what a sign-in reads: =pending= for a visitor who has not confirmed the address yet, =active= for an account that may sign in, =suspended= for one a moderator has put on hold, and =closed= for one that asked to go.  Only an =active= account gets a session.  The table also records =created_at= (when the row was made) and =verified_at= (when a visitor confirmed the address); both are seconds since the epoch, like every other =created_at= in the schema, and =created_at= is empty on rows that existed before the column did because nobody knows that date.  The migration that added them =2026-12-11_16:00:00_users_state_created_and_verified_email.sql= marks every account that already existed =active= and confirmed, so no deployment loses a way in.
 
-A session is a sealed token in an HttpOnly cookie and it is good for seven days (=session-token-validity-seconds= in =(wikimusic auth)=).  The token is a [[https://codeberg.org/jjba23/bewaking][bewaking]] =BWK5= envelope, minted in one place (=mint-session-token= in =(wikimusic auth)=) and read in one place (=authorized-payload=): its header carries the same deadline as the payload that is inside it, and that header is authenticated by the envelope's own tag, so a cookie is over when the seal says it is rather than only when this site chooses to read the payload.  The server keeps nothing per session, so what ends one is read from the token and the account's own row on each protected request, once, by the account's primary key: a token that has aged out, an account that has been deleted, suspended or closed, and a token issued before the account's =sessions_valid_from= cutoff, which a password reset or a change of permissions writes.  A cookie refused for the account's state gets the 403 page and is taken away; one that has aged out, or was issued before the cutoff, gets the sign-in page with a notice and is taken away too.  The API answers 401 to each.  A session is therefore never worth more than the account behind it, and a password reset ends every session that was open when it was asked for.
+A session is a sealed token in an HttpOnly cookie and it is good for seven days (=session-token-validity-seconds= in =(wikimusic auth)=).  The token is a [[https://github.com/jjba23/bewaking][bewaking]] =BWK5= envelope, minted in one place (=mint-session-token= in =(wikimusic auth)=) and read in one place (=authorized-payload=): its header carries the same deadline as the payload that is inside it, and that header is authenticated by the envelope's own tag, so a cookie is over when the seal says it is rather than only when this site chooses to read the payload.  The server keeps nothing per session, so what ends one is read from the token and the account's own row on each protected request, once, by the account's primary key: a token that has aged out, an account that has been deleted, suspended or closed, and a token issued before the account's =sessions_valid_from= cutoff, which a password reset or a change of permissions writes.  A cookie refused for the account's state gets the 403 page and is taken away; one that has aged out, or was issued before the cutoff, gets the sign-in page with a notice and is taken away too.  The API answers 401 to each.  A session is therefore never worth more than the account behind it, and a password reset ends every session that was open when it was asked for.
 
 Nothing here reads the older =BWK3= envelope: =decrypt-token= and =decrypt-object= are called with bewaking's current format only, which is the reader that refuses a downgrade rather than one that auto-detects a format.  A deployment upgrading from a library that sealed =BWK3= sessions therefore ends every open session once -- the first protected request after the upgrade gets the sign-in page and a fresh sign-in mints a =BWK5= cookie -- and the reset and confirmation links already in flight stop working for the same reason, so a reader who is waiting for one asks for another.
 
@@ -711,7 +710,7 @@ the proxy's =keepalive_timeout= changes, keep this value above it.
 :END:
 
 Artanis writes its own lines through whatever logger the application installs,
-and wikimusic installs [[https://codeberg.org/jjba23/scriba][Scriba]]'s: ~ENTRY~ sets
+and wikimusic installs [[https://github.com/jjba23/scriba][Scriba]]'s: ~ENTRY~ sets
 =(current-logger (server-logger))= before the server starts, and notes every
 request as it arrives so that the lines written while it is served can name it.
 The access line of a response, a warning from the rate limiter, a status the
@@ -822,7 +821,7 @@ proxy sets, or leave ~server.nginx~ off.
 :CUSTOM_ID: accounts-permissions-and-ownership
 :END:
 
-[[https://codeberg.org/jjba23/bewaking][Bewaking]] is a nice library to help you secure your web applications with Guile Scheme.
+[[https://github.com/jjba23/bewaking][Bewaking]] is a nice library to help you secure your web applications with Guile Scheme.
 
 With bewaking we use secure tokens encrypted and stored in secure cookies (for browsers) and headers (for [[https://en.wikipedia.org/wiki/Representational_state_transfer][REST]] [[https://en.wikipedia.org/wiki/API][API]])
 
@@ -1052,7 +1051,7 @@ wrote as well as the rows it made.
 
 Every description field -- a song's, an artist's, a genre's -- is stored as
 plain text and rendered as Org markup when the page is read.  The rendering is
-done by [[https://codeberg.org/jjba23/orgwebalchemy][orgwebalchemy]], through the one function wikimusic exposes for it:
+done by [[https://github.com/jjba23/orgwebalchemy][orgwebalchemy]], through the one function wikimusic exposes for it:
 
 #+begin_src scheme
 (org2html org-string)   ; (wikimusic html)
@@ -1607,7 +1606,7 @@ Nothing here is a big ask, and every one of these is a real contribution:
   report from somebody actually using the thing is worth more than a feature
   list.
 - *Send a PR/patch.*  Branches and patches on
-  [[https://codeberg.org/jjba23/wikimusic][the forge]] are how the code arrives;
+  [[https://github.com/jjba23/wikimusic][the forge]] are how the code arrives;
   a small, explained change is easier to review than a large one, and a change
   that comes with the story of *why* is easier still.
 - *Translate, or fix a translation.*  Dutch, Spanish and Japanese are in; more
@@ -1653,7 +1652,7 @@ the middle of ~maak test~.  ~maak release~ runs both before it tags anything.
 
 A push to the =trunk= branch is picked up by
 [[https://woodpecker-ci.org/][Woodpecker]] (~.woodpecker/byggsteg.yaml~), which
-submits a job to the jointhefreeworld [[https://codeberg.org/jjba23/byggsteg][Byggsteg]] service.  The job that runs on
+submits a job to the jointhefreeworld [[https://github.com/jjba23/byggsteg][Byggsteg]] service.  The job that runs on
 the deployment is the project's own tasks, in order: =maak-test=,
 =pull-and-restart=, =maak-deploy= -- so what is merged is what is tested, and
 then what is served.
@@ -1794,9 +1793,9 @@ is a reproducible statement rather than a conversation about toolchains.
 :CUSTOM_ID: thanks
 :END:
 
-WikiMusic stands on a lot of other free software -- [[https://codeberg.org/jjba23/hygguile][hygguile]],
-[[https://codeberg.org/jjba23/kracht][kracht]], [[https://codeberg.org/jjba23/scriba][scriba]], [[https://codeberg.org/jjba23/bewaking][bewaking]], [[https://codeberg.org/jjba23/orgwebalchemy][orgwebalchemy]],
-[[https://codeberg.org/jjba23/mutastructura][mutastructura]], [[https://codeberg.org/jjba23/veritas][veritas]], [[https://codeberg.org/jjba23/maak][maak]],
-[[https://codeberg.org/jjba23/olive-css][Olive CSS]], [[https://codeberg.org/jjba23/pingwing][pingwing]] and
-[[https://codeberg.org/jjba23/byggsteg][byggsteg]] -- most of them part of
+WikiMusic stands on a lot of other free software -- [[https://github.com/jjba23/hygguile][hygguile]],
+[[https://github.com/jjba23/kracht][kracht]], [[https://github.com/jjba23/scriba][scriba]], [[https://github.com/jjba23/bewaking][bewaking]], [[https://github.com/jjba23/orgwebalchemy][orgwebalchemy]],
+[[https://github.com/jjba23/mutastructura][mutastructura]], [[https://github.com/jjba23/veritas][veritas]], [[https://github.com/jjba23/maak][maak]],
+[[https://github.com/jjba23/olive-css][Olive CSS]], [[https://`WikiMusic: a music encyclopaedia + CMS written entirely in Guile Scheme, running live`/jjba23/pingwing][pingwing]] and
+[[https://github.com/jjba23/byggsteg][byggsteg]] -- most of them part of
 [[https://jointhefreeworld.org/][jointhefreeworld]], all of them worth a look.
