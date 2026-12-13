@@ -18,6 +18,12 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.33.0 (2026-12-13)
+
+** Changed
+
+- Search finds a song by the words in it, not only by its name: the song's name and description are searched together with the lyrics and the chords of every tab it has, so a line of a lyric or a chord of a tab finds the song that holds it.  The hits come back in order of relevance, best match first, whatever sort the list is set to; a word is matched from its start rather than anywhere inside it, and a search whose words hold an apostrophe or a quote is an ordinary search rather than an error.  The words live in SQLite's own full-text index in the same database file, filled from the songs and tabs a deployment already holds when the migration runs and kept in step by the database itself on every write, so nothing new has to run or be deployed beside the site.  The site's routes, REST API and configuration are unchanged.
+
 * v1.32.4 (2026-12-13)
 
 ** Changed
