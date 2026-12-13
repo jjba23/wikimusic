@@ -480,7 +480,7 @@ For running wikimusic yourself, you'll need to define and load a module called ~
 
 #+end_src
 
-The two keys are the instance's own secrets and they are what seals a session, so a deployment generates its own rather than reusing these; the rest name the mail service the instance sends through.
+The two keys are the instance's own secrets and they are what seals a session, so a deployment generates its own rather than reusing these; the rest name the mail service the instance sends through.  Each key has to be at least 32 random bytes and the two have to differ: bewaking refuses to seal a session under a shorter key, or under one key used for both layers, and a deployment whose =env.scm= keeps a passphrase there finds out when the first sign-in is answered with an error rather than a cookie.
 
 [[https://codeberg.org/jjba23/pingwing][Pingwing]] is a mail and notification solution written in Guile Scheme and also part of the jointhefreeworld project.  It's used in WikiMusic for password resets, among other notifications.
 
