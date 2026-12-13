@@ -18,6 +18,20 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.32.3 (2026-12-13)
+
+** Changed
+
+- The README's showcase is a new 20 second recording of the live instance at
+  wikimusic.jointhefreeworld.org -- the front page, the songs list, a song whose
+  Guitar Pro 5 file draws itself as notation and tablature, its ASCII tab with
+  the chords it names, the tuner, and the tab in dark mode -- replacing the 59
+  second take recorded against a throw-away copy of the database.  The manual
+  gains 'A look inside' with three stills from the same session, and =shots/= is
+  refreshed from it: the songs list, an artist page, a phone and both themes now
+  sit beside the pages they replace.  Nothing in the site's code, routes, REST
+  API or configuration changed.
+
 * v1.32.2 (2026-12-13)
 
 ** Changed
