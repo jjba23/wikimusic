@@ -98,39 +98,50 @@
                                                    'genre-identifier id)))
                               #:order-by order-by)))
 
-  ;; The one statement kracht's builders cannot write: a search matches the
-  ;; term against either of two columns, and kracht joins its conditions with
-  ;; `AND' only.  It is still kracht that owns it -- `sql-parameterize' is
-  ;; kracht's own escape hatch -- and the columns and the sort come from
-  ;; kracht's helpers, so only the `OR' itself is spelled here.
+  ;; A search is a full-text query against `song_search', the index the
+  ;; database keeps over a song's name, its description and the words of its
+  ;; tabs (see `resources/migrations/sqlite', `song_search_index').  Its rowid
+  ;; is the song's, so a hit joins back to the row the pages already read, and
+  ;; `rank' orders the hits by relevance -- which is why ORDER-BY is accepted
+  ;; and not used: a reader who searched asked for the songs that best match,
+  ;; not for those in the order the list is browsed in.
+  ;;
+  ;; It is a statement kracht's builders cannot write -- a join, a virtual
+  ;; table's MATCH and its own `rank' -- so `sql-parameterize', kracht's own
+  ;; escape hatch, carries it.  The words go through `fts-match-query' so that
+  ;; nothing a reader types reaches FTS5 as an operator.
   (define* (search-songs s
                          #:key (order-by '((created-at desc)))
                          (limit 100)
                          (offset 0))
-    (let ((search (format #f "%~a%" s)))
-      (execute-read "search-songs"
-                    (sql-parameterize (format #f
-                                              "SELECT ~a FROM songs WHERE (display_name LIKE ? OR description LIKE ?) ORDER BY ~a LIMIT ? OFFSET ?"
-                                              (symbols->sql-columns-list columns)
-                                              (sql-order-by-sql order-by))
-                                      (list search search limit offset)))))
+    (let ((match (fts-match-query s)))
+      (if (not match)
+          '()
+          (execute-read "search-songs"
+                        (sql-parameterize
+                         "SELECT s.* FROM songs s JOIN song_search ON song_search.rowid = s.rowid WHERE song_search MATCH ? ORDER BY song_search.rank LIMIT ? OFFSET ?"
+                         (list match limit offset))))))
 
   ;; A count is a statement kracht's `sql-select' cannot express -- it takes
-  ;; column names, and `COUNT(*)' is not a column -- so `sql-parameterize',
-  ;; kracht's own escape hatch, carries it.  The `WHERE' is the same one
-  ;; `search-songs' uses, so a page count and a page of hits always agree.
+  ;; column names, and `COUNT(*)' is not a column -- so `sql-parameterize'
+  ;; carries it.  It asks the index the same question `search-songs' does, so a
+  ;; page count and a page of hits always agree, and a search with no words
+  ;; counts none rather than asking FTS5 an empty question.
   (define* (count-songs #:key search)
-    (let* ((term (and search
-                   (format #f "%~a%" search)))
-           (rows (if term
-                   (execute-read "count-songs"
-                                 (sql-parameterize
-                                  "SELECT COUNT(*) AS count FROM songs WHERE (display_name LIKE ? OR description LIKE ?)"
-                                  (list term term)))
-                   (execute-read "count-songs"
-                                 (sql-parameterize
-                                  "SELECT COUNT(*) AS count FROM songs"
-                                  '())))))
+    (let* ((match (and search
+                    (fts-match-query search)))
+           (rows (cond
+                   [(not search)
+                    (execute-read "count-songs"
+                                  (sql-parameterize
+                                   "SELECT COUNT(*) AS count FROM songs"
+                                   '()))]
+                   [(not match) '()]
+                   [else
+                    (execute-read "count-songs"
+                                  (sql-parameterize
+                                   "SELECT COUNT(*) AS count FROM song_search WHERE song_search MATCH ?"
+                                   (list match)))])))
       (if (nil? rows) 0
         (or (assq-ref (car rows)
                       'count) 0))))

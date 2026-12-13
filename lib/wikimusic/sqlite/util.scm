@@ -30,6 +30,7 @@
   #:declarative? #t
   #:use-module (ice-9 format)
   #:use-module (ice-9 string-fun)
+  #:use-module (srfi srfi-1)
   #:use-module (kracht prelude)
   #:use-module (kracht sql)
   #:use-module (artanis db)
@@ -39,6 +40,7 @@
   #:export (sql-query->dbi-sql order-by-clauses
                                sql-order-by-sql
                                attrs->row
+                               fts-match-query
                                sql-log?
                                log-sql
                                prepare-connections!
@@ -173,6 +175,47 @@ rather than an empty insert."
                            (assq column attrs)) columns)))
     (when (null? row)
       (error "attrs->row: none of the given columns is present" attrs)) row))
+
+;;; ====== The words a full-text search sends to the index ======
+;;;
+;;; FTS5 reads a MATCH expression as a query language of its own: a double
+;;; quote ends a string, and `-', `:' and `*' are operators, so a search for
+;;; `O'Brien' or `said "hi"' is a syntax error rather than a search -- the same
+;;; class of fault that made `O'Brien' a broken LIKE statement before kracht
+;;; quoted it.  A reader's words are therefore reduced to the letters and
+;;; digits of each word, and asked for as prefixes: a term typed half-way still
+;;; finds the word it starts, and nothing a reader can type becomes an operator.
+;;;
+;;; The terms are joined by a space, which FTS5 reads as `and', and a search
+;;; with no words at all answers #f rather than an expression, because an empty
+;;; MATCH is a syntax error that must not be sent.
+
+(define (fts-match-query text)
+  "Return the FTS5 MATCH expression for the words in TEXT, or #f when it holds
+none.
+
+Each run of letters and digits becomes a prefix term -- `hel' is asked for as
+`hel*' -- and the terms are joined by spaces, which FTS5 reads as `and'.  Every
+other character (a quote, an apostrophe, a hyphen, a colon) separates words
+rather than reaching the query language, so no search a reader can type is a
+syntax error or an operator.
+
+@example
+(fts-match-query \"O'Brien desert-highway\")  ;=> \"O* Brien* desert* highway*\"
+(fts-match-query \" ,;! \")                    ;=> #f
+@end example"
+  (and text
+       (let ((words (filter (lambda (word)
+                              (not (string-null? word)))
+                            (string-split text
+                                          (lambda (c)
+                                            (not (or (char-alphabetic? c)
+                                                     (char-numeric? c))))))))
+         (and (pair? words)
+              (string-join (map (lambda (word)
+                                  (string-append word "*"))
+                                words)
+                           " ")))))
 
 ;;; ====== What every connection carries ======
 ;;;

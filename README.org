@@ -1195,9 +1195,16 @@ rather than a script.
   route stores in the =wikimusic-grid-size= cookie.  Small is a dense wall of
   covers, large is a handful of wide tiles, and medium is the default; each
   size is a real address, so one can be bookmarked or shared.
-- *Search* keeps its words with the other two: choosing a size or a sort while
-  looking at results carries the search along instead of throwing the results
-  away.
+- *Search* asks for a song by the words in it, and not only by its name: the
+  song's name and description are searched, together with the lyrics and the
+  chords of every tab it has.  A word is matched from its start rather than
+  anywhere inside it, so =high= finds *highway* and *highwayman* and not
+  *thigh*, and a search whose words hold punctuation -- an apostrophe in a
+  name, a chord in brackets -- is an ordinary search rather than an error.
+  The hits come back in order of relevance, the songs that best match what was
+  typed first, whatever sort the list is set to.  The words are kept with the
+  other two controls: choosing a size or a sort while looking at results
+  carries the search along instead of throwing the results away.
 
 A tile answers two questions in the order a reader asks them.  The *name* is
 set heavier and larger, and the one who made it sits on the line under it, in
