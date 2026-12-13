@@ -18,6 +18,18 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.32.4 (2026-12-13)
+
+** Changed
+
+- The password reset page works again.  The meter between the two password
+  fields was serialised as a self-closed =<progress ... />=, which HTML reads as
+  an open tag: the confirmation field and the =reset= button after it became the
+  meter's fallback content and a browser drew neither, so a submission carried no
+  confirmation and came back as a mismatch every time.  The meter is closed now,
+  and the form no longer posts an address the route never read.  Nothing else in
+  the site's routes, REST API or configuration changed.
+
 * v1.32.3 (2026-12-13)
 
 ** Changed
