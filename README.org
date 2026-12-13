@@ -11,8 +11,9 @@
 
 [[./pub/img/wikimusic-demo.gif]]
 
-#+attr_html: :width 130 :alt WikiMusic logo
-[[./pub/img/wikimusic-logo.png]]
+#+begin_export html
+<img src="./pub/img/wikimusic-logo.png" width="130" alt="WikiMusic logo" />
+#+end_export
 
 *the free music knowledge encyclopaedia*: a community-run catalogue of songs,
 artists and genres with guitar and bass tabs, chords, lyrics, keys, tunings and
