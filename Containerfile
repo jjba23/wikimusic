@@ -43,6 +43,7 @@ WORKDIR /src
 # gettext-dev carries the lib-link.m4 macro guile.m4 asks for, and ACLOCAL_PATH
 # above names the directory Alpine installs it in;
 # util-linux-misc is the `script` the Artanis Makefile compiles modules with;
+# texinfo is the makeinfo guile-curl's `make` builds its manual with;
 # nss, nspr and argon2-dev are the shared libraries Artanis binds by FFI while
 # it compiles.  guile-json and guile-gcrypt come from Alpine's own packages.
 RUN apk add --no-cache \
@@ -51,7 +52,7 @@ RUN apk add --no-cache \
       guile-json guile-gcrypt \
       curl-dev sqlite-dev \
       nss nspr argon2-dev \
-      gettext-dev util-linux-misc \
+      gettext-dev util-linux-misc texinfo \
       bash tar gzip
 
 # guile-curl: curl's bindings for Guile, which Artanis requires at configure
