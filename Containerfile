@@ -154,8 +154,9 @@ RUN set -eu; \
       "$GUILE_SITE/redis.scm"
 
 # The migration tool the image applies a database's migrations with, at the
-# release `channels.scm' pins.  Its launcher reads its modules and resources
-# from the prefix it was installed into (`/usr'), so the paths are only
+# release `channels.scm' pins.  Its launcher is a bash script that reads its
+# modules and resources from the prefix it was installed into (`/usr`), so its
+# interpreter is pointed at the `/bin/bash` Alpine installs and the paths are
 # rewritten for the two directories under share/.
 ADD https://github.com/jjba23/mutastructura/archive/refs/tags/v0.9.25.tar.gz /tmp/mutastructura.tar.gz
 RUN set -eu; \
@@ -166,7 +167,7 @@ RUN set -eu; \
     install -d "$GUILE_SITE/mutastructura"; \
     cp -r /tmp/mutastructura/src/mutastructura/. "$GUILE_SITE/mutastructura/"; \
     install -D -m 0755 /tmp/mutastructura/scripts/mutastructura /usr/bin/mutastructura; \
-    sed -i '1s|^#!/usr/bin/env \(.*\)$|#!/usr/bin/\1|' /usr/bin/mutastructura; \
+    sed -i '1s|^#!/usr/bin/env \(.*\)$|#!/bin/\1|' /usr/bin/mutastructura; \
     sed -i 's|share/resources|share/mutastructura/resources|g' /usr/bin/mutastructura; \
     install -d /usr/share/mutastructura/resources; \
     cp -r /tmp/mutastructura/resources/. /usr/share/mutastructura/resources/; \
@@ -182,16 +183,23 @@ RUN set -eu; \
 #   - `(artanis mvc model)' takes a `date-field' declaration's options as
 #     options, which is the form the models under `app/models' are written in.
 #
+# And the patch beside this file, which `manifest.scm' has no counterpart for:
+# the driver in this image is guile-dbi 3.3.0, whose SQLite driver calls a
+# fetched row "symbol loaded" rather than "row fetched" and an empty result
+# "missing stmt", so `(artanis db)' would otherwise throw on every read.
+#
 # Its configure.ac does not use automake, so autoreconf leaves the bundled
 # build-aux/config.sub in place -- and that copy predates `-musl' triples, which
 # is why the current one is copied in from automake before ./autogen.sh.
 ADD https://github.com/NalaGinrut/artanis/archive/17b157db763e722c6d565c0e44d07dfe83f3d651.tar.gz /tmp/artanis.tar.gz
+COPY packaging/container/artanis-db-rows-from-guile-dbi-3.patch /tmp/
 RUN set -eu; \
     echo "fff1e383a95d8cb7f915c9ae115e15a48c117e3d717ec5e5f51fa311bc7a2065  /tmp/artanis.tar.gz" \
       | sha256sum -c -; \
     mkdir -p /tmp/artanis; \
     tar xzf /tmp/artanis.tar.gz -C /tmp/artanis --strip-components=1; \
     cd /tmp/artanis; \
+    patch -p1 < /tmp/artanis-db-rows-from-guile-dbi-3.patch; \
     sed -i 's|(format #f "~a/prv/~a.sqlite3" (current-toplevel) dbname)|(string-append dbname ".db")|' artanis/db.scm; \
     sed -i 's|(apply date-field-handler (car opts) (cdr opts))|(apply date-field-handler name opts)|' artanis/mvc/model.scm; \
     cp /usr/share/automake-*/config.sub /usr/share/automake-*/config.guess build-aux/; \
@@ -199,7 +207,8 @@ RUN set -eu; \
     ./configure --prefix=/usr; \
     make -j"$(nproc)"; \
     make install; \
-    rm -rf /tmp/artanis /tmp/artanis.tar.gz
+    rm -rf /tmp/artanis /tmp/artanis.tar.gz \
+           /tmp/artanis-db-rows-from-guile-dbi-3.patch
 
 # ----------------------------------------------------------------------
 # Runtime
