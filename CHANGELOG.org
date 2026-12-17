@@ -18,6 +18,12 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.34.2 (2026-12-17)
+
+** Changed
+
+- The container image is published to GitHub Packages: the build no longer asks BuildKit for its provenance attestation, so the push is the plain image manifest a deployment pulls rather than an OCI index that GitHub Packages answers with `denied`.  `ghcr.io/jjba23/wikimusic:1.34.2` and `ghcr.io/jjba23/wikimusic:latest` are the first tags published there, and are the site 1.34.0 described.  Nothing in the site's routes, REST API or configuration changed.
+
 * v1.34.1 (2026-12-17)
 
 ** Changed
