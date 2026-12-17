@@ -254,6 +254,10 @@ guix shell -m manifest.scm -- art work
   of exactly what you need, and install those packages with your own package
   manager.  The manifest is the honest answer to "what does this need", and it
   is what a non-Guix setup should be measured against.
+- *Or a container engine, and nothing else:* the image the project publishes
+  carries the checkout, Artanis and every Guile library it is written with, so
+  a host with Podman (or Docker) runs a release without Guix at all.  See
+  [[#running-it-in-a-container][Running it in a container]].
 - *A database*, created for you: SQLite by default, and the project is
   compatible with [[https://www.postgresql.org/][PostgreSQL]] and [[https://www.mysql.com/][MySQL]] too (=db.dbd= in ~conf/artanis.conf= picks
   one).
@@ -269,7 +273,9 @@ environment is in the store and starting the site is seconds.
 :END:
 
 Every task the project defines lives in ~maak.scm~, and each runs inside the
-[[#what-you-need][pinned environment]] described above.  ~maak --list~ names them all; the ones you
+[[#what-you-need][pinned environment]] described above -- the container tasks
+are the exception: ~container-build~, ~container-run~ and ~container-push~ drive
+Podman or Docker and need no Guix.  ~maak --list~ names them all; the ones you
 will reach for most:
 
 | Task                            | What it does                                                            |
@@ -280,6 +286,9 @@ will reach for most:
 | =maak dev= (=maak hr=)          | Run the site on port 50050 and restart it when a =scm=, =css= or =js= file changes |
 | =maak server=                   | Run the site once, with ~conf/artanis.conf=                              |
 | =maak production-server=        | Run the site with ~conf/production.conf=                                |
+| =maak container-build=          | Build the self-contained container image (~localhost/wikimusic=)         |
+| =maak container-run=            | Run the image in the foreground, with a state directory mounted          |
+| =maak container-push=           | Tag and push the image to GitHub Packages (~ghcr.io/jjba23/wikimusic=)   |
 | =maak kill-server=              | Stop whatever is listening on the project's port                        |
 | =maak test=                     | Run the whole suite under ~test/veritas~                                 |
 | =maak test-integration=         | Run the specs that need an instance: a database and a server of their own |
@@ -677,14 +686,102 @@ The unit tests live in ~test/veritas/unit~, one file per area, and each is run b
 - ~ENTRY= -- Artanis's entry file: the file types it serves, the text domain it
   translates with, and the error pages it installs before the first request;
 - ~maak.scm=, ~manifest.scm=, ~channels.scm= -- the tasks, the packages, and the
-  revision they are pinned to.
+  revision they are pinned to;
+- ~Containerfile=, ~.dockerignore=, ~compose.yaml=, ~packaging/container/serve=
+  -- the self-contained container image, what it runs as, and its entry point
+  (see [[#running-it-in-a-container][Running it in a container]]).
+
+** Running it in a container
+:PROPERTIES:
+:CUSTOM_ID: running-it-in-a-container
+:END:
+
+WikiMusic is a self-contained container image as well as a checkout: the
+checkout, GNU Artanis and every Guile library the project pins, on Alpine
+Linux.  Nothing in the image comes from a Guix store, so neither building nor
+running it needs Guix -- Podman (or Docker) is enough.  Every release is
+published to GitHub Packages from its tag:
+
+#+begin_src sh
+podman pull ghcr.io/jjba23/wikimusic:latest
+#+end_src
+
+The image is built from ~Containerfile~, which ~maak container-build~ builds
+for the checkout as ~localhost/wikimusic:<version>~ and
+~localhost/wikimusic:latest~; ~maak container-push~ publishes it, and
+~.github/workflows/container.yml~ builds it on every push to =trunk= and
+publishes a =v*= tag to ~ghcr.io/jjba23/wikimusic~ as the version and
+~latest~.  Each library is fetched from the release tag ~channels.scm~ pins
+and verified by its SHA-256 in that file, and GNU Artanis is built from the
+commit the project pins, with the two changes ~manifest.scm~ makes to its Guix
+package: the SQLite file is =<name>.db= in the working directory rather than
+under ~prv/~, and a =date-field= declaration takes its options as options.
+
+*** The state directory
+:PROPERTIES:
+:CUSTOM_ID: the-state-directory
+:END:
+
+What a deployment owns is not in the image.  It is one directory mounted at
+~etc/wikimusic~, whose contents the image links into ~/app~, where the server
+looks for them:
+
+| File                          | What it is                                                   |
+|-------------------------------+--------------------------------------------------------------|
+| =/etc/wikimusic/env.scm=      | the keys and settings the instance says about itself, see [[#the-environment-file][The environment file]] |
+| =/etc/wikimusic/wikimusic.db= | the songs, the artists and the accounts                      |
+| =/etc/wikimusic/upload/=      | the pictures a page serves from this instance itself         |
+
+The entry point ~/app/serve~ starts the server with ~conf/production.conf~,
+which listens on 127.0.0.1:50050 -- the host's loopback, where a reverse proxy
+in front of it connects -- so the container shares the host's network rather
+than publishing a port.  ~compose.yaml~ in the repository is that stack on one
+machine:
+
+#+begin_src sh
+WIKIMUSIC_STATE=/srv/wikimusic podman compose up -d
+#+end_src
+
+A new release is ~maak container-build~ in the new checkout and then
+~podman compose up -d~, which replaces the container because the image under
+the tag changed.  A machine that runs the published image names
+~ghcr.io/jjba23/wikimusic:latest~ in its ~compose.yaml~ instead of the local
+tag, and ~podman compose up -d~ pulls it.  Compose itself is a provider Podman
+calls out to, so the machine needs one (~podman-compose~ or ~docker-compose~)
+for ~podman compose~ to run.
+
+*** The database and its migrations
+:PROPERTIES:
+:CUSTOM_ID: the-database-and-its-migrations
+:END:
+
+The image carries [[https://github.com/jjba23/mutastructura][mutastructura]], which is what applies the SQL migrations of
+~resources/migrations/sqlite/~, so a deployment neither needs a Guix checkout
+nor a database tool of its own:
+
+#+begin_src sh
+# bring the database up to what this image expects
+podman run --rm -v /srv/wikimusic:/etc/wikimusic \
+  localhost/wikimusic:latest migrate
+
+# a new database, deleting the one that is there first, as `maak init-db` does
+podman run --rm -v /srv/wikimusic:/etc/wikimusic \
+  localhost/wikimusic:latest init-db
+#+end_src
+
+~migrate~ runs as ~maak migrate~ does, ~--out-of-order~ included for the stale
+ledger row a database made by mutastructura 0.8 may carry (see
+[[#the-database-and-the-first-user][The database, and the first user]]).  Neither ~serve~ nor any request applies
+migrations: an operator runs them before replacing the container.
 
 ** Running it for real: a Shepherd service
 :PROPERTIES:
 :CUSTOM_ID: running-it-for-real-a-shepherd-service
 :END:
 
-If you are hosting this for production, I would suggest running Wikimusic as a [[https://www.gnu.org/software/shepherd/][Shepherd]] service/daemon.
+If you are hosting this on a Guix machine and would rather supervise it there,
+Wikimusic can run as a [[https://www.gnu.org/software/shepherd/][Shepherd]] service/daemon; the
+[[#running-it-in-a-container][container]] is the route that needs no Guix.
 
 You can alternatively just feel free to do this any other way, I recommend using the ~manifest.scm~ . Check ~maak.scm~ for every task the project defines.
 
@@ -1685,12 +1782,14 @@ the middle of ~maak test~.  ~maak release~ runs both before it tags anything.
 :CUSTOM_ID: continuous-integration
 :END:
 
-A push to the =trunk= branch is picked up by
-[[https://woodpecker-ci.org/][Woodpecker]] (~.woodpecker/byggsteg.yaml~), which
-submits a job to the jointhefreeworld [[https://github.com/jjba23/byggsteg][Byggsteg]] service.  The job that runs on
-the deployment is the project's own tasks, in order: =maak-test=,
-=pull-and-restart=, =maak-deploy= -- so what is merged is what is tested, and
-then what is served.
+A push to =trunk= runs two pipelines.  =.github/workflows/ci.yml= submits the
+project's own tasks to the jointhefreeworld [[https://github.com/jjba23/byggsteg][Byggsteg]] service: =maak-test=,
+=maak-migrate=, =maak-deploy= and =pull-and-restart= -- so what is merged is
+what is tested, and then what is served.  =.github/workflows/container.yml=
+builds the container image on every push to =trunk=, and publishes a =v*= tag
+to GitHub Packages, as described in [[#running-it-in-a-container][Running it in a
+container]].  A pull request runs =maak-test= alone
+(=.github/workflows/pull-request.yml=): a gate, and never a deployment.
 
 ** AI Policy
 :PROPERTIES:

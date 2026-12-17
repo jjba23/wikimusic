@@ -4,8 +4,9 @@
 ;;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
 
 (define-module (maak)
-  #:export (agents alphatab alphatab-fetch api api-check build-manual default 
-            deploy dev diagrams docs fetch-skill fmt hot-reload hr 
+  #:export (agents alphatab alphatab-fetch api api-check build-manual 
+            container-build container-push container-run default deploy dev 
+            diagrams docs fetch-skill fmt hot-reload hr 
             i18n-compile i18n-compile* i18n-extract* i18n-init* i18n-init-en 
             i18n-init-es i18n-init-ja i18n-init-nl i18n-merge i18n-merge* 
             i18n-new-template i18n-source-globs i18n-update-template 
@@ -31,6 +32,10 @@
   ;; below are named `i18n-compile' and `i18n-merge', and a task may not shadow
   ;; the helper it calls.
   #:use-module ((maak i18n) #:prefix i18n:)
+  ;; The container helpers are imported under a prefix for the same reason:
+  ;; this file's own task is named `container-build', and a task may not shadow
+  ;; the helper it calls.
+  #:use-module ((maak container) #:prefix ct:)
   #:declarative? #t)
 
 ;;; ====== Maak constants ======
@@ -864,6 +869,80 @@ over general advice, and the narrowest rule here wins over the broadest.
                                          (newline port)
                                          (display practice port))
                                        agent-practices)))))
+
+;; ====== The container image ======
+;;
+;; wikimusic as a self-contained Podman (or Docker) image: the Containerfile at
+;; the root builds the checkout, GNU Artanis and every Guile library the project
+;; pins, at the releases `channels.scm' names, on Alpine Linux.  Nothing in it
+;; comes from a Guix store, so neither the build nor the deployment needs Guix.
+;;
+;; What a deployment owns is not in the image: `env.scm', `wikimusic.db' and
+;; the upload directory live in a state directory mounted at `/etc/wikimusic`
+;; (see `compose.yaml') which the image links into `/app`.
+
+;; Where `maak container-push' publishes.  GitHub Packages takes
+;; `ghcr.io/<owner>/<project>', and `.github/workflows/container.yml' publishes
+;; a release there; the container engine has to be logged in to push.
+(define container-registry
+  "ghcr.io/jjba23/wikimusic")
+
+;; The image as a local build names it: what `compose.yaml' runs, and no
+;; registry has to answer for it.
+(define container-local-image
+  "localhost/wikimusic")
+
+;; Where a deployment's own files are mounted in the container.
+(define container-state-directory
+  "/etc/wikimusic")
+
+(define (container-build)
+  "Build wikimusic's container image from the Containerfile in this checkout.
+
+The image is tagged `localhost/wikimusic:<version>' and
+`localhost/wikimusic:latest', where the version is the release this checkout
+would be released as (`maak version').  It carries the checkout, GNU Artanis
+and every Guile library the project pins; a container engine (Podman or
+Docker) builds it, and nothing else has to be installed."
+  (let ((version (release-version)))
+    (log-info "Building ~a:~a." container-local-image version)
+    (ct:container-build "."
+                        #:file "Containerfile"
+                        #:tag (~ "~a:~a" container-local-image version)
+                        #:build-args (list (~ "VERSION=~a" version))
+                        #:verbose? #t)
+    (ct:container-tag (~ "~a:~a" container-local-image version)
+                      (~ "~a:latest" container-local-image))))
+
+(define* (container-run #:optional (state-directory
+                                    (or (getenv "WIKIMUSIC_STATE")
+                                        "/srv/wikimusic")))
+  "Run wikimusic's container image in the foreground, on this machine's port.
+
+STATE-DIRECTORY, `WIKIMUSIC_STATE' or `/srv/wikimusic' by default, is mounted
+at `/etc/wikimusic' and holds `env.scm', `wikimusic.db' and the upload
+directory.  The container shares the host's network, so the server listens on
+the host's loopback where conf/production.conf puts it (127.0.0.1:50050)."
+  (ct:container-run (~ "~a:latest" container-local-image)
+                    #:name "wikimusic"
+                    #:network "host"
+                    #:volume (list (~ "~a:~a" state-directory
+                                     container-state-directory))
+                    #:verbose? #t))
+
+(define* (container-push #:key (registry container-registry))
+  "Publish the built image to REGISTRY, as the version and `latest'.
+
+REGISTRY defaults to `ghcr.io/jjba23/wikimusic' (GitHub Packages).  The
+container engine has to be logged in there already, as the account the
+namespace belongs to (`podman login ghcr.io')."
+  (let ((version (release-version)))
+    (for-each (lambda (tag)
+                (let ((target (~ "~a:~a" registry tag)))
+                  (ct:container-tag (~ "~a:~a" container-local-image version)
+                                    target)
+                  (ct:container-push target)))
+              (list version "latest"))))
 
 ;; ====== Releases ======
 ;;

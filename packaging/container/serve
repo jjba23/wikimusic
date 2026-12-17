@@ -1,0 +1,47 @@
+#!/bin/sh
+# wikimusic's container entry point, its database and its migrations.
+#
+# The checkout is in /app and what a deployment owns is mounted at
+# /etc/wikimusic: `env.scm', `wikimusic.db' and the upload directory, each
+# linked into /app where the server looks for it.  `serve' (the default) starts
+# the server with conf/production.conf; `migrate` applies the SQL migrations of
+# this checkout to that database with the image's own mutastructura, and
+# `init-db` makes a new database (deleting the one that is there first, the way
+# `maak init-db` does) and applies them to it.
+set -eu
+
+cd /app
+
+migrate() {
+  exec mutastructura \
+    --database sqlite3 \
+    --connection /etc/wikimusic/wikimusic.db \
+    --migrations resources/migrations/sqlite \
+    --out-of-order "$@"
+}
+
+command="${1:-serve}"
+if [ "$#" -gt 0 ]; then
+  shift
+fi
+
+case "$command" in
+  serve)
+    mkdir -p /etc/wikimusic/upload
+    exec art work -c conf/production.conf "$@"
+    ;;
+  migrate)
+    migrate "$@"
+    ;;
+  init-db)
+    rm -f /etc/wikimusic/wikimusic.db \
+          /etc/wikimusic/wikimusic.db-shm \
+          /etc/wikimusic/wikimusic.db-wal
+    sqlite3 /etc/wikimusic/wikimusic.db 'PRAGMA journal_mode=WAL;'
+    migrate "$@"
+    ;;
+  *)
+    echo "usage: serve [art work arguments] | migrate | init-db" >&2
+    exit 1
+    ;;
+esac
