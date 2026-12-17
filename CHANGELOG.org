@@ -18,6 +18,14 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.34.3 (2026-12-17)
+
+** Changed
+
+- **The container image serves pages that read the database again, and runs its own migrations.** The image builds guile-dbi 3.3.0 where Guix carries 2.1.8, and `(artanis db)' asks the driver after every `dbi-get_row' what it just did: 3.x's SQLite driver answers a fetched row with "symbol loaded" or "query ok" rather than "row fetched", and an empty result with "missing stmt" rather than "row end", so every page that read the database -- including those whose query matched no rows at all -- was a 500. The patch beside the Containerfile widens both loops to the statuses 3.x uses.
+   
+  mutastructura's launcher is a bash script, and the sed that rewrote its shebang named `/usr/bin/bash', which Alpine does not have, so `serve migrate' and `serve init-db' answered "mutastructura: not found". It now points at `/bin/bash'.
+
 * v1.34.2 (2026-12-17)
 
 ** Changed
