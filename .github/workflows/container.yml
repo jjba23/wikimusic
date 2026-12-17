@@ -42,8 +42,8 @@ jobs:
       - name: Build
         run: |
           set -eu
-          docker build --file Containerfile --build-arg VERSION=dev \
-            -t localhost/wikimusic:trunk .
+          docker build --file Containerfile --provenance=false --sbom=false \
+            --build-arg VERSION=dev -t localhost/wikimusic:trunk .
 
       - name: Size
         run: docker image inspect --format '{{.Size}} bytes' localhost/wikimusic:trunk
@@ -79,7 +79,10 @@ jobs:
         run: |
           set -eu
           version="${GITHUB_REF_NAME#v}"
-          docker build --file Containerfile --build-arg "VERSION=$version" \
+          # The attestations BuildKit adds by default turn the image into an
+          # OCI index, and GitHub Packages answers that push with `denied`.
+          docker build --file Containerfile --provenance=false --sbom=false \
+            --build-arg "VERSION=$version" \
             -t "$IMAGE:$version" -t "$IMAGE:latest" .
           docker push "$IMAGE:$version"
           docker push "$IMAGE:latest"
