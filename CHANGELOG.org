@@ -18,6 +18,12 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.34.0 (2026-12-17)
+
+** Changed
+
+- wikimusic is packaged as a self-contained container image: `Containerfile` builds the checkout, GNU Artanis and every Guile library the project pins on Alpine Linux -- each library fetched from the release `channels.scm` names, verified by its SHA-256 and installed into Guile's own site directory -- so neither building nor running it needs Guix.  A deployment mounts one state directory at `/etc/wikimusic` holding `env.scm`, `wikimusic.db` and the upload directory, which the image links into `/app`: `compose.yaml` runs the stack, `/app/serve` starts the server, and the same entry point's `migrate` and `init-db` apply the SQL migrations with the image's own mutastructura.  `maak container-build`, `maak container-run` and `maak container-push` build, run and publish the image, and `.github/workflows/container.yml` builds it on every push to `trunk` and publishes each `v*` tag to GitHub Packages (`ghcr.io/jjba23/wikimusic`) as the version and `latest`.  Nothing in the site's routes, REST API or configuration changed.
+
 * v1.33.0 (2026-12-13)
 
 ** Changed
