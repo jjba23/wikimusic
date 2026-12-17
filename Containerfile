@@ -33,13 +33,15 @@ ARG VERSION=dev
 ENV LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
     GUILE_SITE=/usr/share/guile/site/3.0 \
-    GUILE_CCACHE=/usr/lib/guile/3.0/site-ccache
+    GUILE_CCACHE=/usr/lib/guile/3.0/site-ccache \
+    ACLOCAL_PATH=/usr/share/gettext/m4 \
+    AUTOPOINT=true
 
 WORKDIR /src
 
 # guile and guile-dev carry aclocal's guile.m4 and pkg-config's guile-3.0.pc;
-# gettext-dev carries the lib-link.m4 macro guile.m4 asks for (in
-# /usr/share/gettext/m4, which is why ACLOCAL_PATH below names it);
+# gettext-dev carries the lib-link.m4 macro guile.m4 asks for, and ACLOCAL_PATH
+# above names the directory Alpine installs it in;
 # util-linux-misc is the `script` the Artanis Makefile compiles modules with;
 # nss, nspr and argon2-dev are the shared libraries Artanis binds by FFI while
 # it compiles.  guile-json and guile-gcrypt come from Alpine's own packages.
@@ -53,7 +55,7 @@ RUN apk add --no-cache \
       bash tar gzip
 
 # guile-curl: curl's bindings for Guile, which Artanis requires at configure
-# time and the mail module uses (`(curl)`).  `AUTOPOINT=true` skips the
+# time and the mail module uses (`(curl)`).  `AUTOPOINT=true` above skips the
 # autopoint step of autoreconf: neither this project nor Artanis uses gettext,
 # and autopoint refuses the build-aux/config.rpath their tarballs carry.
 ADD https://github.com/spk121/guile-curl/archive/refs/tags/v0.9.tar.gz /tmp/guile-curl.tar.gz
@@ -63,7 +65,7 @@ RUN set -eu; \
     mkdir -p /tmp/guile-curl; \
     tar xzf /tmp/guile-curl.tar.gz -C /tmp/guile-curl --strip-components=1; \
     cd /tmp/guile-curl; \
-    AUTOPOINT=true autoreconf -vi; \
+    autoreconf -vi; \
     ./configure --prefix=/usr; \
     make -j"$(nproc)"; \
     make install; \
@@ -187,7 +189,7 @@ RUN set -eu; \
     cd /tmp/artanis; \
     sed -i 's|(format #f "~a/prv/~a.sqlite3" (current-toplevel) dbname)|(string-append dbname ".db")|' artanis/db.scm; \
     sed -i 's|(apply date-field-handler (car opts) (cdr opts))|(apply date-field-handler name opts)|' artanis/mvc/model.scm; \
-    AUTOPOINT=true ACLOCAL_PATH=/usr/share/gettext/m4 ./autogen.sh; \
+    ./autogen.sh; \
     ./configure --prefix=/usr; \
     make -j"$(nproc)"; \
     make install; \
