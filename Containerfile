@@ -181,6 +181,10 @@ RUN set -eu; \
 #     `wikimusic.db' is and what a deployment backs up;
 #   - `(artanis mvc model)' takes a `date-field' declaration's options as
 #     options, which is the form the models under `app/models' are written in.
+#
+# Its configure.ac does not use automake, so autoreconf leaves the bundled
+# build-aux/config.sub in place -- and that copy predates `-musl' triples, which
+# is why the current one is copied in from automake before ./autogen.sh.
 ADD https://github.com/NalaGinrut/artanis/archive/17b157db763e722c6d565c0e44d07dfe83f3d651.tar.gz /tmp/artanis.tar.gz
 RUN set -eu; \
     echo "fff1e383a95d8cb7f915c9ae115e15a48c117e3d717ec5e5f51fa311bc7a2065  /tmp/artanis.tar.gz" \
@@ -190,6 +194,7 @@ RUN set -eu; \
     cd /tmp/artanis; \
     sed -i 's|(format #f "~a/prv/~a.sqlite3" (current-toplevel) dbname)|(string-append dbname ".db")|' artanis/db.scm; \
     sed -i 's|(apply date-field-handler (car opts) (cdr opts))|(apply date-field-handler name opts)|' artanis/mvc/model.scm; \
+    cp /usr/share/automake-*/config.sub /usr/share/automake-*/config.guess build-aux/; \
     ./autogen.sh; \
     ./configure --prefix=/usr; \
     make -j"$(nproc)"; \
