@@ -18,6 +18,12 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.34.4 (2026-12-17)
+
+** Changed
+
+- Songs, artists and comments whose rows hold an empty column render again, and the footer no longer runs git on every page. The guile-dbi 3 driver the container image builds answers SQL NULL with #<unspecified> where guile-dbi 2 answered #f, so a song with no last-edited-at, an artist with no external links and a comment with no parent each returned a 500. A NULL is read as an absent value again, and a page rendered from an image with no checkout names no commit instead of starting a shell that fails.
+
 * v1.34.3 (2026-12-17)
 
 ** Changed
