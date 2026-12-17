@@ -45,6 +45,9 @@ jobs:
           docker build --file Containerfile --build-arg VERSION=dev \
             -t localhost/wikimusic:trunk .
 
+      - name: Size
+        run: docker image inspect --format '{{.Size}} bytes' localhost/wikimusic:trunk
+
   publish:
     name: 📦 Publish image
     if: github.ref_type == 'tag'
