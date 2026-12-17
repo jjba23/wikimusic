@@ -49,7 +49,7 @@ WORKDIR /src
 RUN apk add --no-cache \
       build-base autoconf automake libtool pkgconf \
       guile guile-dev \
-      guile-json guile-gcrypt \
+      guile-json guile-gcrypt guile-readline \
       curl-dev sqlite-dev \
       nss nspr argon2-dev \
       gettext-dev util-linux-misc texinfo \
@@ -227,7 +227,7 @@ LABEL org.opencontainers.image.title="wikimusic" \
 # musl carries C.UTF-8 and takes any other locale name as an alias of it, so
 # there is no locale archive to install.
 RUN apk add --no-cache \
-      guile guile-json guile-gcrypt \
+      guile guile-json guile-gcrypt guile-readline \
       ca-certificates-bundle bash coreutils util-linux-misc \
       sqlite sqlite-libs \
       libltdl libcurl libgcrypt \
