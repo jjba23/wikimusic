@@ -18,6 +18,12 @@ there under the headings below, unnamed until the day it is cut.
 The file starts at =v1.19.0=; the releases before it are on the forge, at
 [[https://github.com/jjba23/wikimusic/releases][github.com/jjba23/wikimusic/releases]].
 
+* v1.34.1 (2026-12-17)
+
+** Changed
+
+- The container image the tag workflow publishes builds again: the workflow names `Containerfile` for docker, and the Alpine builder carries gettext's m4 directory, texinfo, guile-readline and a musl-aware `config.sub` for Artanis.  `ghcr.io/jjba23/wikimusic:1.34.1` is 38 MiB and is the site 1.34.0 described.  Nothing in the site's routes, REST API or configuration changed.
+
 * v1.34.0 (2026-12-17)
 
 ** Changed
