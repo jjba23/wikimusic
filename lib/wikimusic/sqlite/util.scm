@@ -40,6 +40,7 @@
   #:export (sql-query->dbi-sql order-by-clauses
                                sql-order-by-sql
                                attrs->row
+                               dbi-row->scheme-alist
                                fts-match-query
                                sql-log?
                                log-sql
@@ -257,6 +258,20 @@ syntax error or an operator.
 
 ;;; ====== Running statements ======
 
+(define (dbi-row->scheme-alist row)
+  "Return ROW as kracht's scheme alist, with SQL NULL read as #f.
+
+guile-dbi 2 -- which the Guix shell builds -- answers a NULL column with #f,
+while guile-dbi 3, which the container image builds, answers #<unspecified>.
+That is not a value to a view: every page here reads #f as an absent column,
+and an unspecified reaches `string->number', `uri-decode' and `string-length'
+only to throw.  Both drivers read the same way from here on."
+  (map (lambda (pair)
+         (let ((value (cdr pair)))
+           (cons (car pair)
+                 (if (unspecified? value) #f value))))
+       (sql-row->scheme-alist row)))
+
 (define (db-read conn)
   "Return a procedure of NAME and QUERY that runs QUERY as a read against CONN
 and returns its rows as a list of association lists whose keys are Scheme
@@ -264,7 +279,7 @@ symbols."
   (lambda (name query)
     (let ((sql (sql-query->dbi-sql query)))
       (log-sql name sql)
-      (let ((rows (map sql-row->scheme-alist
+      (let ((rows (map dbi-row->scheme-alist
                        (DB-get-all-rows (DB-query conn sql #:check? #f)))))
         (log-sql (format #f "~a (rows)" name)
                  (format #f "~a rows"

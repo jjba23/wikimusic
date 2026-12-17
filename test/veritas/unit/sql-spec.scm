@@ -294,11 +294,27 @@
                                   #:name path)))
                 controller-files))))
 
+(define null-suite
+  (suite "Reading an empty column"
+    (test "a SQL NULL is #f whichever driver answered"
+      ;; guile-dbi 3 answers a NULL column with #<unspecified> where 2 answers
+      ;; #f, and every view here reads #f as "no value": a NULL date, caption
+      ;; or URL must not become a value the page then formats.
+      (let ((row (dbi-row->scheme-alist `(("last_edited_at" . ,(if #f #f))
+                                          ("display_name" . "one")))))
+        (assert-equal #:name "the NULL column is #f"
+          #:expect #f
+          #:got (assq-ref row 'last-edited-at))
+        (assert-equal #:name "and a value beside it is kept"
+          #:expect "one"
+          #:got (assq-ref row 'display-name))))))
+
 (define (spec)
   (veritas-run rendering-suite
     accounting-suite
     order-by-suite
     row-suite
+    null-suite
     in-suite
     like-suite
     write-suite))
