@@ -269,6 +269,18 @@ the details block counts with."
       (assert-true (and (string-contains (footer-html) "version:") #t)
         #:name "the version is named"))
 
+    (test "a copy that is not a checkout asks git nothing"
+      ;; The container image carries no .git and no git binary, so asking git
+      ;; there fails on every page and leaves a line of noise in the log.
+      (let ((dir (mkdtemp "/tmp/wikimusic-no-git-XXXXXX")))
+        (dynamic-wind
+          (lambda () dir)
+          (lambda ()
+            (assert-equal #:name "no commit is named and no shell is opened"
+              #:expect ""
+              #:got (app-commit-sha #:checkout dir)))
+          (lambda () (rmdir dir)))))
+
     (test "it offers the way back to the top"
       (assert-true (and (string-contains (footer-html)
                                          "back to the top") #t)

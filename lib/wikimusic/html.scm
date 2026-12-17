@@ -73,6 +73,7 @@
                           ascii-choice-control
                           search-box
                           render-external-sources
+                          app-commit-sha
                           artwork-social-image
                           metronome-widget
                           item-tile-grid-face))
@@ -385,6 +386,17 @@ the same string however it is nested."
 ;;; -- the tagline is the page's own description -- or said shorter: an SPDX
 ;;; identifier names the licence exactly where a sentence about it only
 ;;; described it, and the reader who wants the whole text is one click from it.
+;;; The commit the page names is read from the checkout the server runs from.
+;;; A directory without `.git' is not a checkout -- an unpacked archive, the
+;;; container image -- and asking git there starts a shell that fails and
+;;; writes its error into the log of every page render.  The container carries
+;;; neither `.git' nor git, so the check is what keeps the log quiet there.
+(define* (app-commit-sha #:key (checkout (getcwd)))
+  "Return the short commit of the checkout at CHECKOUT, or an empty string."
+  (if (file-exists? (string-append checkout "/.git"))
+      (get-short-commit-sha)
+      ""))
+
 (define* (page-footer G_)
   `(,(footer `((div (@ (class ,(mk-class '(flex flex-row
                                                 flex-wrap
@@ -435,7 +447,7 @@ the same string however it is nested."
                          ,(em (G_ "version:")
                               #:size '(text-sm))
                          ,(mono (format #f "~a"
-                                        (get-short-commit-sha))
+                                        (app-commit-sha))
                                 #:size '(text-sm)
                                 #:weight '(font-light)))
                     ,(a (G_ "MIT")
