@@ -53,7 +53,9 @@ RUN apk add --no-cache \
       bash tar gzip
 
 # guile-curl: curl's bindings for Guile, which Artanis requires at configure
-# time and the mail module uses (`(curl)`).
+# time and the mail module uses (`(curl)`).  `AUTOPOINT=true` skips the
+# autopoint step of autoreconf: neither this project nor Artanis uses gettext,
+# and autopoint refuses the build-aux/config.rpath their tarballs carry.
 ADD https://github.com/spk121/guile-curl/archive/refs/tags/v0.9.tar.gz /tmp/guile-curl.tar.gz
 RUN set -eu; \
     echo "d241f27c2a6d2ac768ce1ae64fd27e6854b34ace6ce35ce810fb41a2a7b20ed6  /tmp/guile-curl.tar.gz" \
@@ -61,7 +63,7 @@ RUN set -eu; \
     mkdir -p /tmp/guile-curl; \
     tar xzf /tmp/guile-curl.tar.gz -C /tmp/guile-curl --strip-components=1; \
     cd /tmp/guile-curl; \
-    ./bootstrap; \
+    AUTOPOINT=true autoreconf -vi; \
     ./configure --prefix=/usr; \
     make -j"$(nproc)"; \
     make install; \
@@ -185,7 +187,7 @@ RUN set -eu; \
     cd /tmp/artanis; \
     sed -i 's|(format #f "~a/prv/~a.sqlite3" (current-toplevel) dbname)|(string-append dbname ".db")|' artanis/db.scm; \
     sed -i 's|(apply date-field-handler (car opts) (cdr opts))|(apply date-field-handler name opts)|' artanis/mvc/model.scm; \
-    ACLOCAL_PATH=/usr/share/gettext/m4 ./autogen.sh; \
+    AUTOPOINT=true ACLOCAL_PATH=/usr/share/gettext/m4 ./autogen.sh; \
     ./configure --prefix=/usr; \
     make -j"$(nproc)"; \
     make install; \
